@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { sealData, unsealData } from "iron-session";
 
@@ -14,12 +15,40 @@ export type PosSession = {
 };
 
 const COOKIE = "pos_empresa_session";
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Clave efímera solo en memoria del proceso; nunca se escribe en el código. */
+let ephemeralPassword: string | undefined;
 
 function sessionPassword(): string {
-  const fromEnv = process.env.SESSION_PASSWORD?.trim();
-  if (fromEnv && fromEnv.length >= 32) return fromEnv;
-  // Solo desarrollo local / preview sin secreto. En producción hay que fijar SESSION_PASSWORD.
-  return "dev-only-pos-multi-empresas-session-key!!";
+  const fromEnv = process.env.SESSION_PASSWORD?.trim() ?? "";
+  if (fromEnv.length >= 32) return fromEnv;
+
+  // Con base de datos publicada hay que fijar SESSION_PASSWORD (secreto de la app).
+  if (process.env.DATABASE_URL?.trim()) {
+    throw new Error(
+      "SESSION_PASSWORD debe tener al menos 32 caracteres cuando hay DATABASE_URL.",
+    );
+  }
+
+  // Desarrollo local sin secreto: una clave aleatoria por proceso (no forjable desde el repo).
+  ephemeralPassword ??= randomBytes(32).toString("hex");
+  return ephemeralPassword;
+}
+
+function isSessionShape(data: unknown): data is PosSession {
+  if (!data || typeof data !== "object") return false;
+  const s = data as PosSession;
+  return (
+    UUID_RE.test(s.empresaId) &&
+    UUID_RE.test(s.usuarioId) &&
+    UUID_RE.test(s.sucursalId) &&
+    typeof s.empresaNombre === "string" &&
+    typeof s.usuarioNombre === "string" &&
+    typeof s.sucursalNombre === "string" &&
+    (s.rol === "cajero" || s.rol === "admin")
+  );
 }
 
 export async function getSession(): Promise<PosSession | null> {
@@ -29,7 +58,7 @@ export async function getSession(): Promise<PosSession | null> {
     const data = await unsealData<PosSession>(raw, {
       password: sessionPassword(),
     });
-    if (!data?.empresaId || !data?.usuarioId) return null;
+    if (!isSessionShape(data)) return null;
     return data;
   } catch {
     return null;
@@ -37,7 +66,13 @@ export async function getSession(): Promise<PosSession | null> {
 }
 
 export async function setSession(session: PosSession): Promise<void> {
-  const sealed = await sealData(session, { password: sessionPassword() });
+  if (!isSessionShape(session)) {
+    throw new Error("Sesión inválida");
+  }
+  const sealed = await sealData(session, {
+    password: sessionPassword(),
+    ttl: 60 * 60 * 12,
+  });
   (await cookies()).set(COOKIE, sealed, {
     httpOnly: true,
     sameSite: "lax",
@@ -55,4 +90,12 @@ export async function clearSession(): Promise<void> {
     path: "/",
     maxAge: 0,
   });
+}
+
+/** Huella estable para rate-limit sin guardar el PIN. */
+export function loginAttemptKey(empresaSlug: string, pin: string): string {
+  return createHash("sha256")
+    .update(`${empresaSlug}\0${pin}`)
+    .digest("hex")
+    .slice(0, 32);
 }

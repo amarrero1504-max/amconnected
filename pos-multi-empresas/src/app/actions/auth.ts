@@ -1,11 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { ensureDemoSeed, sql } from "@/lib/db";
+import { ensureDemoSeed, readDemoPins, sql } from "@/lib/db";
 import { verifyPin } from "@/lib/pin";
-import { clearSession, setSession } from "@/lib/session";
+import {
+  assertLoginAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+} from "@/lib/rate-limit";
+import { clearSession, loginAttemptKey, setSession } from "@/lib/session";
 
 export type LoginState = { error?: string };
+
+const MIN_PIN = 6;
+const MAX_PIN = 8;
 
 export async function loginAction(
   _prev: LoginState,
@@ -19,6 +27,19 @@ export async function loginAction(
   if (!empresaSlug || !pin) {
     return { error: "Elige empresa y escribe tu PIN." };
   }
+  if (!/^\d+$/.test(pin) || pin.length < MIN_PIN || pin.length > MAX_PIN) {
+    return { error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.` };
+  }
+
+  // Tope por empresa (no por PIN) para frenar fuerza bruta entre cajeros.
+  const attemptKey = loginAttemptKey(empresaSlug, "login");
+  try {
+    assertLoginAllowed(attemptKey);
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Demasiados intentos.",
+    };
+  }
 
   const empresas = await sql<{ id: string; nombre: string }>(
     `select id, nombre from empresas where slug = $1 and activa = true limit 1`,
@@ -26,6 +47,7 @@ export async function loginAction(
   );
   const empresa = empresas[0];
   if (!empresa) {
+    recordLoginFailure(attemptKey);
     return { error: "Empresa no encontrada." };
   }
 
@@ -54,8 +76,11 @@ export async function loginAction(
   }
 
   if (!matched) {
+    recordLoginFailure(attemptKey);
     return { error: "PIN incorrecto para esta empresa." };
   }
+
+  clearLoginFailures(attemptKey);
 
   await setSession({
     empresaId: empresa.id,
@@ -80,4 +105,13 @@ export async function listEmpresasDemo() {
   return sql<{ slug: string; nombre: string }>(
     `select slug, nombre from empresas where activa = true order by nombre`,
   );
+}
+
+/** Solo local con ALLOW_DEMO_SEED=1; nunca en producción publicada. */
+export async function getLocalDemoHints(): Promise<{
+  norte?: string;
+  sur?: string;
+} | null> {
+  await ensureDemoSeed();
+  return readDemoPins();
 }
