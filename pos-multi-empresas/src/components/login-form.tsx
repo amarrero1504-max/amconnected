@@ -7,7 +7,13 @@ type Empresa = { slug: string; nombre: string };
 
 const initial: LoginState = {};
 
-export function LoginForm({ empresas }: { empresas: Empresa[] }) {
+export function LoginForm({
+  empresas,
+  demoHints,
+}: {
+  empresas: Empresa[];
+  demoHints?: { norte?: string; sur?: string } | null;
+}) {
   const [state, action, pending] = useActionState(loginAction, initial);
 
   return (
@@ -30,9 +36,9 @@ export function LoginForm({ empresas }: { empresas: Empresa[] }) {
           type="password"
           inputMode="numeric"
           autoComplete="current-password"
-          placeholder="••••"
+          placeholder="••••••"
           required
-          minLength={4}
+          minLength={6}
           maxLength={8}
         />
       </label>
@@ -43,18 +49,23 @@ export function LoginForm({ empresas }: { empresas: Empresa[] }) {
         {pending ? "Entrando…" : "Entrar a caja"}
       </button>
 
-      <div className="hints">
-        <p>
-          <strong>Abarrotes Norte</strong> — Ana · PIN <code>1111</code>
-        </p>
-        <p>
-          <strong>Mini Market Sur</strong> — Luis · PIN <code>2222</code>
-        </p>
+      {demoHints?.norte && demoHints?.sur ? (
+        <div className="hints">
+          <p className="muted">Solo entorno local (no se publica):</p>
+          <p>
+            <strong>Abarrotes Norte</strong> — Ana · PIN{" "}
+            <code>{demoHints.norte}</code>
+          </p>
+          <p>
+            <strong>Mini Market Sur</strong> — Luis · PIN{" "}
+            <code>{demoHints.sur}</code>
+          </p>
+        </div>
+      ) : (
         <p className="muted">
-          El mismo código <code>750001</code> existe en ambas empresas con precio
-          y stock distintos. Una no ve la otra.
+          Elige tu empresa e ingresa el PIN que te asignó el administrador.
         </p>
-      </div>
+      )}
     </form>
   );
 }

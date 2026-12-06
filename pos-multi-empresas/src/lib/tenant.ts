@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql } from "./db";
+import { sql, withTransaction } from "./db";
 import { getSession, type PosSession } from "./session";
 
 export class TenantError extends Error {
@@ -15,6 +15,17 @@ export async function requireTenant(): Promise<PosSession> {
   const session = await getSession();
   if (!session) {
     throw new TenantError("Sesión requerida");
+  }
+
+  // Revalida que el usuario siga activo en ESA empresa (sesión no forjada/stale).
+  const rows = await sql<{ id: string }>(
+    `select id from usuarios
+     where id = $1 and empresa_id = $2 and sucursal_id = $3 and activo = true
+     limit 1`,
+    [session.usuarioId, session.empresaId, session.sucursalId],
+  );
+  if (!rows[0]) {
+    throw new TenantError("Sesión inválida para esta empresa");
   }
   return session;
 }
@@ -56,85 +67,119 @@ export async function findProductoPorCodigo(codigo: string) {
 
 export type CartLine = { productoId: string; cantidad: number };
 
-export async function cobrarVenta(lines: CartLine[]) {
-  const t = await requireTenant();
-  if (lines.length === 0) {
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function normalizeLines(lines: CartLine[]): CartLine[] {
+  if (!Array.isArray(lines) || lines.length === 0) {
     throw new TenantError("El carrito está vacío");
   }
+  if (lines.length > 100) {
+    throw new TenantError("Demasiados renglones en el ticket");
+  }
 
-  const items: {
-    producto_id: string;
-    cantidad: number;
-    precio_centavos: number;
-    subtotal_centavos: number;
-  }[] = [];
-
-  let total = 0;
+  const merged = new Map<string, number>();
   for (const line of lines) {
-    const rows = await sql<{
-      id: string;
+    if (!line || !UUID_RE.test(line.productoId)) {
+      throw new TenantError("Producto inválido");
+    }
+    const cantidad = Number(line.cantidad);
+    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 999) {
+      throw new TenantError("Cantidad inválida");
+    }
+    merged.set(line.productoId, (merged.get(line.productoId) ?? 0) + cantidad);
+  }
+  return [...merged.entries()].map(([productoId, cantidad]) => ({
+    productoId,
+    cantidad,
+  }));
+}
+
+export async function cobrarVenta(lines: CartLine[]) {
+  const t = await requireTenant();
+  const normalized = normalizeLines(lines);
+
+  return withTransaction(async (query) => {
+    const items: {
+      producto_id: string;
+      cantidad: number;
       precio_centavos: number;
-      stock: number;
-      nombre: string;
-    }>(
-      `select id, precio_centavos, stock, nombre
-       from productos
-       where empresa_id = $1 and id = $2 and activo = true
-       limit 1`,
-      [t.empresaId, line.productoId],
-    );
-    const product = rows[0];
-    if (!product) {
-      throw new TenantError("Producto no pertenece a esta empresa");
+      subtotal_centavos: number;
+    }[] = [];
+
+    let total = 0;
+    for (const line of normalized) {
+      const rows = await query<{
+        id: string;
+        precio_centavos: number;
+        stock: number;
+        nombre: string;
+      }>(
+        `select id, precio_centavos, stock, nombre
+         from productos
+         where empresa_id = $1 and id = $2 and activo = true
+         limit 1
+         for update`,
+        [t.empresaId, line.productoId],
+      );
+      const product = rows[0];
+      if (!product) {
+        throw new TenantError("Producto no pertenece a esta empresa");
+      }
+      if (product.stock < line.cantidad) {
+        throw new TenantError(`Sin stock suficiente: ${product.nombre}`);
+      }
+      const subtotal = product.precio_centavos * line.cantidad;
+      total += subtotal;
+      items.push({
+        producto_id: product.id,
+        cantidad: line.cantidad,
+        precio_centavos: product.precio_centavos,
+        subtotal_centavos: subtotal,
+      });
     }
-    if (product.stock < line.cantidad) {
-      throw new TenantError(`Sin stock suficiente: ${product.nombre}`);
+
+    const ventaRows = await query<{ id: string }>(
+      `insert into ventas (empresa_id, sucursal_id, usuario_id, total_centavos)
+       values ($1, $2, $3, $4)
+       returning id`,
+      [t.empresaId, t.sucursalId, t.usuarioId, total],
+    );
+    const ventaId = ventaRows[0]!.id;
+
+    for (const item of items) {
+      await query(
+        `insert into venta_items
+          (empresa_id, venta_id, producto_id, cantidad, precio_centavos, subtotal_centavos)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [
+          t.empresaId,
+          ventaId,
+          item.producto_id,
+          item.cantidad,
+          item.precio_centavos,
+          item.subtotal_centavos,
+        ],
+      );
+      const updated = await query<{ id: string }>(
+        `update productos
+         set stock = stock - $3
+         where empresa_id = $1 and id = $2 and stock >= $3
+         returning id`,
+        [t.empresaId, item.producto_id, item.cantidad],
+      );
+      if (!updated[0]) {
+        throw new TenantError("No se pudo descontar el stock");
+      }
     }
-    const subtotal = product.precio_centavos * line.cantidad;
-    total += subtotal;
-    items.push({
-      producto_id: product.id,
-      cantidad: line.cantidad,
-      precio_centavos: product.precio_centavos,
-      subtotal_centavos: subtotal,
-    });
-  }
 
-  const ventaRows = await sql<{ id: string }>(
-    `insert into ventas (empresa_id, sucursal_id, usuario_id, total_centavos)
-     values ($1, $2, $3, $4)
-     returning id`,
-    [t.empresaId, t.sucursalId, t.usuarioId, total],
-  );
-  const ventaId = ventaRows[0]!.id;
-
-  for (const item of items) {
-    await sql(
-      `insert into venta_items
-        (empresa_id, venta_id, producto_id, cantidad, precio_centavos, subtotal_centavos)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [
-        t.empresaId,
-        ventaId,
-        item.producto_id,
-        item.cantidad,
-        item.precio_centavos,
-        item.subtotal_centavos,
-      ],
-    );
-    await sql(
-      `update productos
-       set stock = stock - $3
-       where empresa_id = $1 and id = $2 and stock >= $3`,
-      [t.empresaId, item.producto_id, item.cantidad],
-    );
-  }
-
-  return { ventaId, totalCentavos: total };
+    return { ventaId, totalCentavos: total };
+  });
 }
 
 export async function listVentasTenant(limit = 20) {
   const t = await requireTenant();
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
   return sql<{
     id: string;
     total_centavos: number;
@@ -147,6 +192,6 @@ export async function listVentasTenant(limit = 20) {
      where v.empresa_id = $1
      order by v.creada_en desc
      limit $2`,
-    [t.empresaId, limit],
+    [t.empresaId, safeLimit],
   );
 }
