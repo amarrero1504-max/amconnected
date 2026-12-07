@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setupTestEmpresasAction } from "@/app/actions/auth";
 
 type Demo = {
   norte: { empresa: string; cajero: string; pin: string };
   sur: { empresa: string; cajero: string; pin: string };
 };
+
+type SetupResponse =
+  | { ok: true; demo: Demo }
+  | { ok: false; error?: string };
 
 export function SetupTest({
   onDone,
@@ -28,15 +31,26 @@ export function SetupTest({
     setError(null);
     startTransition(async () => {
       try {
-        const result = await setupTestEmpresasAction(setupSecret);
-        if (!result.ok) {
-          setError(result.error ?? "Error");
+        const res = await fetch("/api/setup", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ setupSecret }),
+        });
+        const data = (await res.json().catch(() => null)) as SetupResponse | null;
+        if (!data || typeof data !== "object") {
+          setError(
+            `Error del servidor (${res.status}). Recarga la página e inténtalo de nuevo.`,
+          );
           return;
         }
-        setDemo(result.demo);
+        if (!data.ok) {
+          setError(data.error ?? "No se pudo crear la prueba");
+          return;
+        }
+        setDemo(data.demo);
       } catch {
         setError(
-          "Error del servidor al preparar la prueba. Espera unos segundos y reintenta (a veces ocurre durante un redeploy).",
+          "No se pudo contactar el servidor. Espera unos segundos y reintenta.",
         );
       }
     });
@@ -89,7 +103,7 @@ export function SetupTest({
             autoComplete="off"
             value={setupSecret}
             onChange={(e) => setSetupSecret(e.target.value)}
-            placeholder="SETUP_SECRET de la app"
+            placeholder="La misma SETUP_SECRET de Secrets"
             required
             minLength={16}
           />

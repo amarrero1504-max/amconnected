@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomInt, randomUUID } from "node:crypto";
-import { sql, withTransaction } from "./db";
+import { ensureSchema, sql, withTransaction } from "./db";
 import { hashPin } from "./pin";
 
 export type CreatedDemo = {
@@ -11,6 +11,8 @@ export type CreatedDemo = {
 
 /** Crea dos empresas de prueba con PIN aleatorios. Solo si la base está vacía. */
 export async function createDemoEmpresas(): Promise<CreatedDemo> {
+  await ensureSchema();
+
   const existing = await sql<{ c: string | number }>(
     "select count(*)::text as c from empresas",
   );

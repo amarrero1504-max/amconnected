@@ -129,3 +129,66 @@ export function readDemoPins(): { norte: string; sur: string } | null {
   if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return null;
   return localDemoPins;
 }
+
+let schemaReady = false;
+
+/** Asegura tablas si el migrate del build no corrió (p. ej. primer arranque). */
+export async function ensureSchema(): Promise<void> {
+  if (schemaReady) return;
+
+  if (databaseUrl === "") {
+    // PGlite aplica migrations en startLocal.
+    await sql("select 1");
+    schemaReady = true;
+    return;
+  }
+
+  pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  const client = await pool.connect();
+  try {
+    const tables = await client.query<{ exists: boolean }>(
+      `select exists (
+         select 1 from information_schema.tables
+         where table_schema = 'public' and table_name = 'empresas'
+       ) as exists`,
+    );
+    if (tables.rows[0]?.exists) {
+      schemaReady = true;
+      return;
+    }
+
+    try {
+      await client.query("create extension if not exists pgcrypto");
+    } catch {
+      // Algunos hosts ya traen gen_random_uuid sin extensión.
+    }
+
+    await client.query(
+      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+    );
+    const done = new Set(
+      (await client.query<{ name: string }>("select name from schema_migrations"))
+        .rows.map((r) => r.name),
+    );
+    const files = (await readdir("migrations").catch(() => []))
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    for (const file of files.filter((f) => !done.has(f))) {
+      await client.query("begin");
+      try {
+        await client.query(await readFile(`migrations/${file}`, "utf8"));
+        await client.query(
+          "insert into schema_migrations (name) values ($1) on conflict do nothing",
+          [file],
+        );
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
+    }
+    schemaReady = true;
+  } finally {
+    client.release();
+  }
+}
