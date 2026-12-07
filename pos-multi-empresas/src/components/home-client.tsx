@@ -17,48 +17,38 @@ type Bootstrap = {
   };
 };
 
-const BOOT_TIMEOUT_MS = 12000;
-const MIN_SPLASH_MS = 1200;
+/** Tiempo para que las 11 letras choquen y se acomoden (delay + animación). */
+const SPLASH_MS = 1600;
 
 export function HomeClient() {
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [list, setList] = useState<Tienda[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState(false);
-  const [goingCaja, setGoingCaja] = useState(false);
 
+  // El splash SIEMPRE termina por tiempo (no depende del fetch).
   useEffect(() => {
-    const t = window.setTimeout(() => setSplashDone(true), MIN_SPLASH_MS);
+    const t = window.setTimeout(() => setSplashDone(true), SPLASH_MS);
     return () => window.clearTimeout(t);
   }, []);
 
+  // Bootstrap en paralelo; no abortar ni descartar en Strict Mode.
   useEffect(() => {
-    let cancelled = false;
-    const ac = new AbortController();
-
-    // Failsafe: si por cualquier razón no llega boot, soltar error (no splash eterno).
     const failSafe = window.setTimeout(() => {
-      if (cancelled) return;
-      setError((prev) => prev ?? "La carga tardó demasiado. Recarga la página.");
-    }, BOOT_TIMEOUT_MS);
+      setError(
+        (prev) => prev ?? "La carga tardó demasiado. Recarga la página.",
+      );
+    }, 10000);
 
-    const timeoutAbort = window.setTimeout(() => ac.abort(), BOOT_TIMEOUT_MS);
-
-    (async () => {
+    void (async () => {
       try {
-        const res = await fetch("/api/bootstrap", {
-          cache: "no-store",
-          signal: ac.signal,
-        });
-        if (!res.ok) {
-          throw new Error(`bootstrap ${res.status}`);
-        }
+        const res = await fetch("/api/bootstrap", { cache: "no-store" });
+        if (!res.ok) throw new Error(`bootstrap ${res.status}`);
         const data = (await res.json()) as Bootstrap;
-        if (cancelled) return;
+
+        window.clearTimeout(failSafe);
 
         if (data.signedIn) {
-          // No dejar boot=null (splash infinito). Navegación dura evita bucles raros.
-          setGoingCaja(true);
           window.location.replace("/caja");
           return;
         }
@@ -66,29 +56,24 @@ export function HomeClient() {
         setBoot(data);
         setList(Array.isArray(data.tiendas) ? data.tiendas : []);
       } catch (err) {
-        if (cancelled) return;
+        window.clearTimeout(failSafe);
         const aborted =
           (err instanceof DOMException && err.name === "AbortError") ||
           (err instanceof Error && err.name === "AbortError");
-        setError(
-          aborted
-            ? "La carga tardó demasiado. Revisa la conexión y recarga."
-            : "No se pudo cargar. Recarga la página.",
-        );
-      } finally {
-        window.clearTimeout(timeoutAbort);
-        window.clearTimeout(failSafe);
+        if (aborted) return;
+        setError("No se pudo cargar. Recarga la página.");
       }
     })();
 
     return () => {
-      cancelled = true;
-      // No abortar el fetch aquí: en Strict Mode el cleanup mataba la petición
-      // real y el splash se quedaba armando para siempre.
-      window.clearTimeout(timeoutAbort);
       window.clearTimeout(failSafe);
     };
   }, []);
+
+  // 1) Primero el wordmark; cuando acaba el tiempo, salimos sí o sí.
+  if (!splashDone) {
+    return <LoadingAmconnected label="Armando amconnected…" />;
+  }
 
   if (error) {
     return (
@@ -105,11 +90,15 @@ export function HomeClient() {
     );
   }
 
-  if (goingCaja || !boot || !splashDone) {
+  // 2) Splash ya terminó: mostrar login (o setup) aunque el fetch aún llegue.
+  if (!boot) {
     return (
-      <LoadingAmconnected
-        label={goingCaja ? "Entrando a caja…" : "Armando amconnected…"}
-      />
+      <div className="login-card">
+        <p className="login-brand-mark">POS</p>
+        <h1 className="login-title">Punto de venta</h1>
+        <p className="brand-credit">By: A.Marrero</p>
+        <p className="muted">Cargando tiendas…</p>
+      </div>
     );
   }
 
