@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { sealData, unsealData } from "iron-session";
 
@@ -93,10 +93,3 @@ export async function clearSession(): Promise<void> {
   });
 }
 
-/** Huella estable para rate-limit sin guardar el PIN. */
-export function loginAttemptKey(empresaSlug: string, pin: string): string {
-  return createHash("sha256")
-    .update(`${empresaSlug}\0${pin}`)
-    .digest("hex")
-    .slice(0, 32);
-}

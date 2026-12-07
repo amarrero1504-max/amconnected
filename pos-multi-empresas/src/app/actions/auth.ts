@@ -1,14 +1,16 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { ensureDemoSeed, ensureSchema, readDemoPins, sql } from "@/lib/db";
 import { verifyPin } from "@/lib/pin";
 import {
-  assertLoginAllowed,
+  claimLoginAttempt,
   clearLoginFailures,
-  recordLoginFailure,
+  loginThrottleKey,
+  noteLoginFailure,
 } from "@/lib/rate-limit";
-import { clearSession, loginAttemptKey, setSession } from "@/lib/session";
+import { clearSession, setSession } from "@/lib/session";
 import { assertSetupAuthorized, setupAvailable } from "@/lib/setup-auth";
 import { createDemoEmpresas, type CreatedDemo } from "@/lib/setup-demo";
 
@@ -16,6 +18,14 @@ export type LoginState = { error?: string };
 
 const MIN_PIN = 6;
 const MAX_PIN = 8;
+
+async function requestSource(): Promise<string> {
+  const h = await headers();
+  const fwd = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const real = h.get("x-real-ip")?.trim();
+  const ua = h.get("user-agent")?.slice(0, 80) ?? "";
+  return fwd || real || `ua:${ua}` || "unknown";
+}
 
 export async function loginAction(
   _prev: LoginState,
@@ -37,9 +47,10 @@ export async function loginAction(
       };
     }
 
-    const attemptKey = loginAttemptKey(empresaSlug, "login");
+    const attemptKey = loginThrottleKey(empresaSlug, await requestSource());
+    // Cuenta el intento ANTES de verificar el PIN (bloquea fuerza bruta en paralelo).
     try {
-      await assertLoginAllowed(attemptKey);
+      await claimLoginAttempt(attemptKey);
     } catch (error) {
       return {
         error: error instanceof Error ? error.message : "Demasiados intentos.",
@@ -52,14 +63,7 @@ export async function loginAction(
     );
     const empresa = empresas[0];
     if (!empresa) {
-      try {
-        await recordLoginFailure(attemptKey);
-      } catch (error) {
-        return {
-          error:
-            error instanceof Error ? error.message : "Demasiados intentos.",
-        };
-      }
+      await noteLoginFailure(attemptKey);
       return { error: "Empresa no encontrada." };
     }
 
@@ -87,14 +91,7 @@ export async function loginAction(
     }
 
     if (!matched) {
-      try {
-        await recordLoginFailure(attemptKey);
-      } catch (error) {
-        return {
-          error:
-            error instanceof Error ? error.message : "Demasiados intentos.",
-        };
-      }
+      await noteLoginFailure(attemptKey);
       return { error: "PIN incorrecto para esta empresa." };
     }
 
@@ -156,10 +153,11 @@ export async function getSetupStatus(): Promise<{
   available: boolean;
   reason?: string;
 }> {
-  const hasDb = Boolean(process.env.DATABASE_URL?.trim());
   const availability = setupAvailable();
+  const insecure =
+    process.env.ALLOW_INSECURE_LOCAL_SETUP?.trim() === "1";
   return {
-    needsSecret: hasDb,
+    needsSecret: !insecure,
     available: availability.ok,
     reason: availability.ok ? undefined : availability.reason,
   };

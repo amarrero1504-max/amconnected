@@ -2,22 +2,22 @@ import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
 
-function hasDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL?.trim());
-}
-
 function readSetupSecret(): string {
   return process.env.SETUP_SECRET?.trim() ?? "";
 }
 
-/** En producción (con DB) el setup exige SETUP_SECRET. En local sin DB, se permite. */
+function allowInsecureLocal(): boolean {
+  return process.env.ALLOW_INSECURE_LOCAL_SETUP?.trim() === "1";
+}
+
+/** Setup siempre exige SETUP_SECRET salvo escape local explícito. */
 export function setupAvailable(): { ok: true } | { ok: false; reason: string } {
-  if (!hasDatabase()) return { ok: true };
+  if (allowInsecureLocal()) return { ok: true };
   if (readSetupSecret().length >= 16) return { ok: true };
   return {
     ok: false,
     reason:
-      "Falta SETUP_SECRET (≥16 caracteres) en los secretos de la app. Sin eso no se puede preparar la prueba.",
+      "Falta SETUP_SECRET (≥16 caracteres). Sin eso no se puede preparar la prueba.",
   };
 }
 
@@ -27,8 +27,7 @@ export async function assertSetupAuthorized(provided: string): Promise<void> {
     throw new Error(availability.reason);
   }
 
-  if (!hasDatabase()) {
-    // Local PGlite: no hay secreto de operador.
+  if (allowInsecureLocal()) {
     return;
   }
 

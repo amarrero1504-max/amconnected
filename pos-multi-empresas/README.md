@@ -12,7 +12,9 @@ Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, s
 ## Secretos
 
 - `SESSION_PASSWORD` — ≥32 caracteres (obligatorio con `DATABASE_URL`)
-- `SETUP_SECRET` — ≥16 caracteres; autoriza “Preparar prueba” en producción
+- `SETUP_SECRET` — ≥16 caracteres; autoriza “Preparar prueba” (también en local vía `npm run dev`)
+
+Aislamiento: el DAL exige `empresa_id` de sesión. En Postgres, `migrate.mjs` aplica además `docs/rls-postgres.sql`.
 
 ## Desarrollo local
 

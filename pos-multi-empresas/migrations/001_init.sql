@@ -1,6 +1,7 @@
 -- POS multi-tenant: cada fila de negocio lleva empresa_id.
 -- El Data Access Layer exige empresa_id de la sesión en cada consulta.
--- Políticas RLS de refuerzo: ver migrations/002_rls_postgres.sql (Postgres real).
+-- Políticas RLS de refuerzo (Postgres real): ver docs/rls-postgres.sql
+-- (migrate.mjs las aplica cuando hay DATABASE_URL; el DAL sigue filtrando por empresa_id).
 
 create table empresas (
   id uuid primary key default gen_random_uuid(),
