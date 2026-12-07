@@ -1,24 +1,39 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { InputPin } from "@/components/input-pin";
 
-type Empresa = { slug: string; nombre: string };
+export type Tienda = {
+  id: string;
+  codigo: string;
+  nombre: string;
+  empresaSlug: string;
+  empresaNombre: string;
+};
+
+const TIENDA_FIJA_KEY = "pos_tienda_fija_id";
+
+function etiquetaTienda(t: Tienda) {
+  return `${t.empresaNombre} · ${t.nombre}`;
+}
 
 export function LoginForm({
-  empresas,
+  tiendas,
   demoHints,
   needsSetupSecret = true,
 }: {
-  empresas: Empresa[];
+  tiendas: Tienda[];
   demoHints?: { norte?: string; sur?: string } | null;
   needsSetupSecret?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [empresa, setEmpresa] = useState(empresas[0]?.slug ?? "");
+  const [sucursalId, setSucursalId] = useState(tiendas[0]?.id ?? "");
+  const [tiendaFija, setTiendaFija] = useState(false);
   const [pin, setPin] = useState("");
+  const [pinKey, setPinKey] = useState(0);
   const [showReset, setShowReset] = useState(false);
   const [setupSecret, setSetupSecret] = useState("");
   const [resetResult, setResetResult] = useState<{
@@ -27,15 +42,54 @@ export function LoginForm({
     pin: string;
   } | null>(null);
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TIENDA_FIJA_KEY);
+      if (saved && tiendas.some((t) => t.id === saved)) {
+        setSucursalId(saved);
+        setTiendaFija(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [tiendas]);
+
+  const seleccionada = useMemo(
+    () => tiendas.find((t) => t.id === sucursalId) ?? tiendas[0],
+    [tiendas, sucursalId],
+  );
+
+  function fijarTienda() {
+    if (!seleccionada) return;
+    try {
+      localStorage.setItem(TIENDA_FIJA_KEY, seleccionada.id);
+      setTiendaFija(true);
+      setError(null);
+    } catch {
+      setError("No se pudo fijar la tienda en este equipo.");
+    }
+  }
+
+  function desbloquearTienda() {
+    try {
+      localStorage.removeItem(TIENDA_FIJA_KEY);
+    } catch {
+      // ignore
+    }
+    setTiendaFija(false);
+  }
+
+  function onLogin() {
     setError(null);
     startTransition(async () => {
       try {
         const res = await fetch("/api/login", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ empresa, pin }),
+          body: JSON.stringify({
+            sucursalId: seleccionada?.id ?? "",
+            pin,
+          }),
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -43,6 +97,8 @@ export function LoginForm({
         } | null;
         if (!res.ok || !data?.ok) {
           setError(data?.error ?? "No se pudo entrar.");
+          setPin("");
+          setPinKey((k) => k + 1);
           return;
         }
         router.replace("/caja");
@@ -61,7 +117,10 @@ export function LoginForm({
         const res = await fetch("/api/reset-pin", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ empresa, setupSecret }),
+          body: JSON.stringify({
+            empresa: seleccionada?.empresaSlug ?? "",
+            setupSecret,
+          }),
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -88,72 +147,118 @@ export function LoginForm({
   }
 
   return (
-    <div className="login-form">
-      <form onSubmit={onSubmit}>
-        <label className="field">
-          <span>Empresa</span>
-          <select
-            name="empresa"
-            required
-            value={empresa}
-            onChange={(e) => {
-              setEmpresa(e.target.value);
-              setResetResult(null);
-            }}
+    <div className="login-card">
+      <div className="login-card-accent" aria-hidden />
+      <p className="login-brand-mark">POS</p>
+      <h1 className="login-title">
+        {seleccionada?.empresaNombre ?? "Punto de venta"}
+      </h1>
+      <p className="brand-credit">By: A.Marrero</p>
+      <p className="login-sub muted">
+        {tiendaFija
+          ? "Ingresa tu PIN"
+          : "Elige la tienda y escribe tu PIN. En la caja puedes fijarla con el botón de abajo."}
+      </p>
+
+      {!tiendaFija ? (
+        <>
+          <label className="login-field muted">
+            Tienda de este punto de venta
+            <select
+              className="select"
+              value={seleccionada?.id ?? ""}
+              onChange={(e) => {
+                setSucursalId(e.target.value);
+                setResetResult(null);
+              }}
+            >
+              {tiendas.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {etiquetaTienda(t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn-gold login-btn-block"
+            onClick={fijarTienda}
+            disabled={!seleccionada}
           >
-            {empresas.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+            Fijar tienda en este equipo
+          </button>
+          <p className="muted login-hint">
+            En la PC de caja, fija la tienda para que este equipo quede ligado a
+            ese punto de venta. El PIN del cajero solo abre esa tienda.
+          </p>
+        </>
+      ) : (
+        <div className="login-tienda-badge">
+          <span className="badge">
+            Tienda asignada:{" "}
+            {seleccionada ? etiquetaTienda(seleccionada) : "—"}
+          </span>
+          <p className="muted login-hint-sm">Fijada en este navegador</p>
+          <button
+            type="button"
+            className="ghost login-btn-block"
+            onClick={desbloquearTienda}
+          >
+            Cambiar tienda
+          </button>
+        </div>
+      )}
 
-        <label className="field">
-          <span>PIN del cajero</span>
-          <input
-            name="pin"
-            type="password"
-            inputMode="numeric"
-            autoComplete="current-password"
-            placeholder="••••••"
-            required
-            minLength={6}
-            maxLength={8}
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-          />
-        </label>
+      <label className="login-field muted">
+        PIN
+        <InputPin
+          key={`login-pin-${pinKey}`}
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && pin.trim().length >= 3 && !pending) {
+              onLogin();
+            }
+          }}
+          placeholder="PIN"
+          disabled={pending || !seleccionada}
+          name={`login-pin-${pinKey}`}
+        />
+      </label>
 
-        {error ? <p className="error">{error}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
 
-        <button type="submit" disabled={pending} className="primary">
-          {pending ? "Entrando…" : "Entrar a caja"}
-        </button>
-      </form>
+      <button
+        type="button"
+        className="primary login-btn-block login-btn-enter"
+        onClick={onLogin}
+        disabled={pending || !seleccionada || pin.trim().length < 3}
+      >
+        {pending ? "Entrando…" : "Entrar con PIN"}
+      </button>
 
-      <p className="muted">
+      <p className="muted login-hint-sm">
         <button
           type="button"
-          className="ghost"
+          className="linkish"
           onClick={() => {
             setShowReset((v) => !v);
             setError(null);
           }}
         >
-          {showReset ? "Cancelar reset" : "Resetear PIN"}
+          {showReset ? "Cancelar reset" : "Resetear PIN (admin)"}
         </button>
       </p>
 
       {showReset ? (
-        <form onSubmit={onReset}>
-          <p className="muted">
-            Usa la misma clave <code>SETUP_SECRET</code> de los secretos de la
-            app. Se genera un PIN nuevo para el cajero de la empresa elegida.
+        <form onSubmit={onReset} className="login-reset">
+          <p className="muted login-hint-sm">
+            Usa <code>SETUP_SECRET</code>. Genera un PIN nuevo para el cajero de
+            la cadena de la tienda elegida.
           </p>
           {needsSetupSecret ? (
-            <label className="field">
-              <span>Clave de setup</span>
+            <label className="login-field muted">
+              Clave de setup
               <input
                 type="password"
                 autoComplete="off"
@@ -167,7 +272,7 @@ export function LoginForm({
           ) : null}
           <button
             type="submit"
-            className="primary"
+            className="primary login-btn-block"
             disabled={
               pending ||
               (needsSetupSecret && setupSecret.trim().length < 16)
@@ -192,18 +297,14 @@ export function LoginForm({
         <div className="hints">
           <p className="muted">Solo entorno local (no se publica):</p>
           <p>
-            <strong>Abarrotes Norte</strong> — Ana · PIN{" "}
+            <strong>Abarrotes Norte · Norte Centro</strong> — Ana · PIN{" "}
             <code>{demoHints.norte}</code>
           </p>
           <p>
-            <strong>Mini Market Sur</strong> — Luis · PIN{" "}
+            <strong>Mini Market Sur · Sur Plaza</strong> — Luis · PIN{" "}
             <code>{demoHints.sur}</code>
           </p>
         </div>
-      ) : !resetResult ? (
-        <p className="muted">
-          Elige tu empresa e ingresa el PIN. Si lo perdiste, usa Resetear PIN.
-        </p>
       ) : null}
     </div>
   );

@@ -17,7 +17,7 @@ export function SetupTest({
   available,
   unavailableReason,
 }: {
-  onDone: () => void;
+  onDone: (demo?: Demo) => void;
   needsSecret: boolean;
   available: boolean;
   unavailableReason?: string;
@@ -71,10 +71,10 @@ export function SetupTest({
           <code>{demo.sur.pin}</code>
         </p>
         <p className="muted">
-          Entra con una empresa, cobra algo, sal y prueba la otra: no debe ver
-          esa venta.
+          Entra eligiendo la tienda, cobra algo, sal y prueba la otra cadena:
+          no debe ver esa venta.
         </p>
-        <button type="button" className="primary" onClick={onDone}>
+        <button type="button" className="primary" onClick={() => onDone(demo)}>
           Ir al login
         </button>
       </div>

@@ -5,6 +5,14 @@ import { setupAvailable } from "@/lib/setup-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+export type TiendaBootstrap = {
+  id: string;
+  codigo: string;
+  nombre: string;
+  empresaSlug: string;
+  empresaNombre: string;
+};
+
 export async function GET() {
   try {
     try {
@@ -15,14 +23,31 @@ export async function GET() {
 
     const session = await getSession();
 
-    let empresas: { slug: string; nombre: string }[] = [];
+    let tiendas: TiendaBootstrap[] = [];
     try {
       await ensureDemoSeed();
-      empresas = await sql<{ slug: string; nombre: string }>(
-        `select slug, nombre from empresas where activa = true order by nombre`,
+      const rows = await sql<{
+        id: string;
+        codigo: string;
+        nombre: string;
+        empresa_slug: string;
+        empresa_nombre: string;
+      }>(
+        `select s.id, s.codigo, s.nombre, e.slug as empresa_slug, e.nombre as empresa_nombre
+         from sucursales s
+         join empresas e on e.id = s.empresa_id
+         where s.activa = true and e.activa = true
+         order by e.nombre, s.nombre`,
       );
+      tiendas = rows.map((r) => ({
+        id: String(r.id),
+        codigo: r.codigo,
+        nombre: r.nombre,
+        empresaSlug: r.empresa_slug,
+        empresaNombre: r.empresa_nombre,
+      }));
     } catch {
-      empresas = [];
+      tiendas = [];
     }
 
     let demoHints: { norte?: string; sur?: string } | null = null;
@@ -41,7 +66,12 @@ export async function GET() {
       {
         ok: true as const,
         signedIn: Boolean(session),
-        empresas,
+        tiendas,
+        /** Compat con pantallas viejas. */
+        empresas: tiendas.map((t) => ({
+          slug: t.empresaSlug,
+          nombre: t.empresaNombre,
+        })),
         demoHints,
         setup: {
           needsSecret: !insecure,
@@ -56,6 +86,7 @@ export async function GET() {
       {
         ok: false as const,
         signedIn: false,
+        tiendas: [],
         empresas: [],
         demoHints: null,
         setup: {

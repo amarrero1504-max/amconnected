@@ -4,11 +4,11 @@ Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, s
 
 ## Prueba
 
-1. Abre la app.
-2. Si no hay empresas, pulsa **Preparar prueba** (en la nube pide la clave `SETUP_SECRET`).
+1. Abre la app (pantalla de caja: **tienda + PIN**, como POS 3B).
+2. Si no hay datos, pulsa **Preparar prueba** (en la nube pide la clave `SETUP_SECRET`).
 3. Anota los PIN que aparecen **una sola vez** (se generan al momento; no están en el código).
-4. Entra a Norte, cobra; sal; entra a Sur — no debe ver la venta de Norte.
-5. Si perdiste un PIN: **Resetear PIN** + `SETUP_SECRET` (se muestra uno nuevo una sola vez).
+4. Elige la tienda (o **Fijar tienda en este equipo**), entra con **Entrar con PIN**, cobra; sal; prueba la otra cadena — no debe ver esa venta.
+5. Si perdiste un PIN: **Resetear PIN (admin)** + `SETUP_SECRET` (se muestra uno nuevo una sola vez).
 
 ## Secretos
 

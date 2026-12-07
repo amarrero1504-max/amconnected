@@ -10,31 +10,51 @@ import {
 } from "@/lib/rate-limit";
 import { setSession } from "@/lib/session";
 
-const MIN_PIN = 6;
-const MAX_PIN = 8;
+/** Como en POS 3B: PIN numérico corto; sin forzar 6–8. */
+const MIN_PIN = 3;
+const MAX_PIN = 12;
 
 export async function performLogin(input: {
-  empresaSlug: string;
+  sucursalId: string;
   pin: string;
   source: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   await ensureSchema();
   await ensureDemoSeed();
 
-  const empresaSlug = input.empresaSlug.trim();
+  const sucursalId = input.sucursalId.trim();
   const pin = input.pin.trim();
 
-  if (!empresaSlug || !pin) {
-    return { ok: false, error: "Elige empresa y escribe tu PIN." };
+  if (!sucursalId || !pin) {
+    return { ok: false, error: "Elige la tienda y escribe tu PIN." };
   }
   if (!/^\d+$/.test(pin) || pin.length < MIN_PIN || pin.length > MAX_PIN) {
     return {
       ok: false,
-      error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.`,
+      error: `El PIN debe ser numérico (${MIN_PIN} a ${MAX_PIN} dígitos).`,
     };
   }
 
-  const attemptKey = loginThrottleKey(empresaSlug, input.source);
+  const tiendas = await sql<{
+    id: string;
+    nombre: string;
+    empresa_id: string;
+    empresa_slug: string;
+    empresa_nombre: string;
+  }>(
+    `select s.id, s.nombre, s.empresa_id, e.slug as empresa_slug, e.nombre as empresa_nombre
+     from sucursales s
+     join empresas e on e.id = s.empresa_id
+     where s.id = $1::uuid and s.activa = true and e.activa = true
+     limit 1`,
+    [sucursalId],
+  );
+  const tienda = tiendas[0];
+  if (!tienda) {
+    return { ok: false, error: "Tienda no encontrada." };
+  }
+
+  const attemptKey = loginThrottleKey(tienda.empresa_slug, input.source);
   try {
     await claimLoginAttempt(attemptKey);
   } catch (error) {
@@ -44,34 +64,25 @@ export async function performLogin(input: {
     };
   }
 
-  const empresas = await sql<{ id: string; nombre: string }>(
-    `select id, nombre from empresas where slug = $1 and activa = true limit 1`,
-    [empresaSlug],
-  );
-  const empresa = empresas[0];
-  if (!empresa) {
-    await noteLoginFailure(attemptKey);
-    return { ok: false, error: "Empresa no encontrada." };
-  }
-
   const usuarios = await sql<{
     id: string;
     nombre: string;
     pin_hash: string;
     rol: "cajero" | "admin";
     sucursal_id: string;
-    sucursal_nombre: string;
   }>(
-    `select u.id, u.nombre, u.pin_hash, u.rol, u.sucursal_id, s.nombre as sucursal_nombre
+    `select u.id, u.nombre, u.pin_hash, u.rol, u.sucursal_id
      from usuarios u
-     join sucursales s on s.id = u.sucursal_id and s.empresa_id = u.empresa_id
      where u.empresa_id = $1 and u.activo = true`,
-    [empresa.id],
+    [tienda.empresa_id],
   );
 
   let matched: (typeof usuarios)[number] | null = null;
   for (const user of usuarios) {
-    if (await verifyPin(pin, user.pin_hash)) {
+    const pinOk = await verifyPin(pin, user.pin_hash);
+    if (!pinOk) continue;
+    // Igual que 3B: admin entra a cualquier tienda de la cadena; cajero solo a la suya.
+    if (user.rol === "admin" || String(user.sucursal_id) === String(tienda.id)) {
       matched = user;
       break;
     }
@@ -79,17 +90,17 @@ export async function performLogin(input: {
 
   if (!matched) {
     await noteLoginFailure(attemptKey);
-    return { ok: false, error: "PIN incorrecto para esta empresa." };
+    return { ok: false, error: "PIN incorrecto para esta tienda." };
   }
 
   await clearLoginFailures(attemptKey);
   await setSession({
-    empresaId: String(empresa.id),
-    empresaNombre: empresa.nombre,
+    empresaId: String(tienda.empresa_id),
+    empresaNombre: tienda.empresa_nombre,
     usuarioId: String(matched.id),
     usuarioNombre: matched.nombre,
-    sucursalId: String(matched.sucursal_id),
-    sucursalNombre: matched.sucursal_nombre,
+    sucursalId: String(tienda.id),
+    sucursalNombre: tienda.nombre,
     rol: matched.rol,
   });
 
@@ -97,12 +108,12 @@ export async function performLogin(input: {
 }
 
 export function sourceFromHeaders(headers: Headers): string {
-  const real = headers.get("x-real-ip")?.trim();
+  // Preferir el último X-Forwarded-For (proxy); no confiar primero en X-Real-IP del cliente.
   const fwd = headers.get("x-forwarded-for");
   const lastFwd = fwd
     ?.split(",")
     .map((p) => p.trim())
     .filter(Boolean)
     .at(-1);
-  return real || lastFwd || "edge";
+  return lastFwd || headers.get("x-real-ip")?.trim() || "edge";
 }

@@ -2,15 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LoginForm } from "@/components/login-form";
+import { LoginForm, type Tienda } from "@/components/login-form";
 import { SetupTest } from "@/components/setup-test";
-
-type Empresa = { slug: string; nombre: string };
 
 type Bootstrap = {
   ok: boolean;
   signedIn: boolean;
-  empresas: Empresa[];
+  tiendas: Tienda[];
   demoHints?: { norte?: string; sur?: string } | null;
   setup: {
     needsSecret: boolean;
@@ -22,7 +20,7 @@ type Bootstrap = {
 export function HomeClient() {
   const router = useRouter();
   const [boot, setBoot] = useState<Bootstrap | null>(null);
-  const [list, setList] = useState<Empresa[]>([]);
+  const [list, setList] = useState<Tienda[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,7 +35,7 @@ export function HomeClient() {
           return;
         }
         setBoot(data);
-        setList(data.empresas ?? []);
+        setList(data.tiendas ?? []);
       } catch {
         if (!cancelled) {
           setError("No se pudo cargar. Recarga la página.");
@@ -51,11 +49,11 @@ export function HomeClient() {
 
   if (error) {
     return (
-      <div className="login-form">
+      <div className="login-card">
         <p className="error">{error}</p>
         <button
           type="button"
-          className="primary"
+          className="primary login-btn-block"
           onClick={() => window.location.reload()}
         >
           Recargar
@@ -66,7 +64,7 @@ export function HomeClient() {
 
   if (!boot) {
     return (
-      <div className="login-form">
+      <div className="login-card">
         <p className="muted">Cargando…</p>
       </div>
     );
@@ -79,10 +77,12 @@ export function HomeClient() {
         available={boot.setup.available}
         unavailableReason={boot.setup.reason}
         onDone={() => {
-          setList([
-            { slug: "norte", nombre: "Abarrotes Norte" },
-            { slug: "sur", nombre: "Mini Market Sur" },
-          ]);
+          void (async () => {
+            const res = await fetch("/api/bootstrap", { cache: "no-store" });
+            const data = (await res.json()) as Bootstrap;
+            setBoot(data);
+            setList(data.tiendas ?? []);
+          })();
         }}
       />
     );
@@ -90,7 +90,7 @@ export function HomeClient() {
 
   return (
     <LoginForm
-      empresas={list}
+      tiendas={list}
       demoHints={boot.demoHints}
       needsSetupSecret={boot.setup.needsSecret}
     />

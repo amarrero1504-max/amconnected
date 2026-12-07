@@ -6,11 +6,13 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
+      sucursalId?: string;
+      /** Compat: clientes viejos enviaban empresa slug. */
       empresa?: string;
       pin?: string;
     };
     const result = await performLogin({
-      empresaSlug: String(body.empresa ?? ""),
+      sucursalId: String(body.sucursalId ?? ""),
       pin: String(body.pin ?? ""),
       source: sourceFromHeaders(request.headers),
     });
