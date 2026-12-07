@@ -39,6 +39,8 @@ try {
       throw error;
     }
   }
+  // No se siembran PIN ni empresas aquí: eso se hace en la UI de setup
+  // con PIN generados al momento (nunca van en el código).
 } finally {
   await client.end();
 }

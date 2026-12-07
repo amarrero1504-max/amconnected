@@ -9,6 +9,7 @@ const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
 let local: Promise<PGlite> | undefined;
 let seeded = false;
+let localDemoPins: { norte: string; sur: string } | null = null;
 
 type QueryFn = <T = Record<string, unknown>>(
   text: string,
@@ -80,17 +81,13 @@ export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Pr
   }
 }
 
-/**
- * Seed solo en local y solo si ALLOW_DEMO_SEED=1.
- * Los PIN se generan al azar (no van en el código ni en la UI).
- * Quedan en process.env.__POS_DEMO_PINS solo en memoria del proceso.
- */
+/** Solo PGlite local con ALLOW_DEMO_SEED=1. PIN aleatorios en memoria del proceso. */
 export async function ensureDemoSeed(): Promise<void> {
-  if (databaseUrl !== "" || seeded) return;
-  if (process.env.NODE_ENV === "production") return;
-  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return;
-
+  if (seeded) return;
   seeded = true;
+
+  if (databaseUrl !== "") return;
+  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return;
 
   const existing = await sql<{ c: number }>(
     "select count(*)::int as c from empresas",
@@ -100,28 +97,24 @@ export async function ensureDemoSeed(): Promise<void> {
   const { hashPin } = await import("./pin");
   const pinNorte = String(randomInt(100000, 999999));
   const pinSur = String(randomInt(100000, 999999));
-  const hashNorte = await hashPin(pinNorte);
-  const hashSur = await hashPin(pinSur);
+  localDemoPins = { norte: pinNorte, sur: pinSur };
 
   await sql(
     `insert into empresas (id, slug, nombre) values
       ('11111111-1111-1111-1111-111111111111', 'norte', 'Abarrotes Norte'),
       ('22222222-2222-2222-2222-222222222222', 'sur', 'Mini Market Sur')`,
   );
-
   await sql(
     `insert into sucursales (id, empresa_id, codigo, nombre) values
       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'N1', 'Norte Centro'),
       ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '22222222-2222-2222-2222-222222222222', 'S1', 'Sur Plaza')`,
   );
-
   await sql(
     `insert into usuarios (id, empresa_id, sucursal_id, nombre, pin_hash, rol) values
       ('a1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', $1, 'cajero'),
       ('b2222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Luis', $2, 'cajero')`,
-    [hashNorte, hashSur],
+    [await hashPin(pinNorte), await hashPin(pinSur)],
   );
-
   await sql(
     `insert into productos (empresa_id, codigo, nombre, precio_centavos, stock) values
       ('11111111-1111-1111-1111-111111111111', '750001', 'Coca-Cola 600ml', 1800, 40),
@@ -129,21 +122,10 @@ export async function ensureDemoSeed(): Promise<void> {
       ('22222222-2222-2222-2222-222222222222', '750001', 'Coca-Cola 600ml', 2000, 12),
       ('22222222-2222-2222-2222-222222222222', '750003', 'Agua 1L', 1200, 30)`,
   );
-
-  process.env.__POS_DEMO_PINS = JSON.stringify({
-    norte: pinNorte,
-    sur: pinSur,
-  });
 }
 
 export function readDemoPins(): { norte: string; sur: string } | null {
-  if (process.env.NODE_ENV === "production") return null;
+  if (databaseUrl !== "") return null;
   if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return null;
-  const raw = process.env.__POS_DEMO_PINS;
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as { norte: string; sur: string };
-  } catch {
-    return null;
-  }
+  return localDemoPins;
 }
