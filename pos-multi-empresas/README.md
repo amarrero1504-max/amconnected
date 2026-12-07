@@ -5,13 +5,14 @@ Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, s
 ## Prueba
 
 1. Abre la app.
-2. Si no hay empresas, pulsa **Preparar prueba**.
+2. Si no hay empresas, pulsa **Preparar prueba** (en la nube pide la clave `SETUP_SECRET`).
 3. Anota los PIN que aparecen **una sola vez** (se generan al momento; no están en el código).
 4. Entra a Norte, cobra; sal; entra a Sur — no debe ver la venta de Norte.
 
 ## Secretos
 
 - `SESSION_PASSWORD` — ≥32 caracteres (obligatorio con `DATABASE_URL`)
+- `SETUP_SECRET` — ≥16 caracteres; autoriza “Preparar prueba” en producción
 
 ## Desarrollo local
 

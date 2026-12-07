@@ -9,6 +9,7 @@ import {
   recordLoginFailure,
 } from "@/lib/rate-limit";
 import { clearSession, loginAttemptKey, setSession } from "@/lib/session";
+import { assertSetupAuthorized, setupAvailable } from "@/lib/setup-auth";
 import { createDemoEmpresas, type CreatedDemo } from "@/lib/setup-demo";
 
 export type LoginState = { error?: string };
@@ -128,18 +129,36 @@ export async function getLocalDemoHints(): Promise<{
   return readDemoPins();
 }
 
+export async function getSetupStatus(): Promise<{
+  needsSecret: boolean;
+  available: boolean;
+  reason?: string;
+}> {
+  const hasDb = Boolean(process.env.DATABASE_URL?.trim());
+  const availability = setupAvailable();
+  return {
+    needsSecret: hasDb,
+    available: availability.ok,
+    reason: availability.ok ? undefined : availability.reason,
+  };
+}
+
 export type SetupState =
   | { ok: false; error?: string }
   | { ok: true; demo: CreatedDemo };
 
-export async function setupTestEmpresasAction(): Promise<SetupState> {
+export async function setupTestEmpresasAction(
+  setupSecret: string,
+): Promise<SetupState> {
   try {
+    await assertSetupAuthorized(setupSecret);
     const demo = await createDemoEmpresas();
     return { ok: true, demo };
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "No se pudo crear la prueba",
+      error:
+        error instanceof Error ? error.message : "No se pudo crear la prueba",
     };
   }
 }
