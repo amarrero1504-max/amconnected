@@ -18,6 +18,7 @@ type Bootstrap = {
     available: boolean;
     reason?: string;
   };
+  empresaSlug?: string | null;
 };
 
 function useDebug(): boolean {
@@ -32,7 +33,13 @@ function useDebug(): boolean {
   return on;
 }
 
-export function HomeClient({ initial }: { initial: Bootstrap }) {
+export function HomeClient({
+  initial,
+  portalNote,
+}: {
+  initial: Bootstrap;
+  portalNote?: string;
+}) {
   const debug = useDebug();
   const [boot, setBoot] = useState<Bootstrap>(initial);
   const [list, setList] = useState<Tienda[]>(
@@ -44,6 +51,7 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
       : (initial.setup.reason ?? null),
   );
   const [splashDone, setSplashDone] = useState(false);
+  const empresaSlug = initial.empresaSlug ?? null;
 
   useEffect(() => {
     const finish = () => setSplashDone(true);
@@ -51,26 +59,25 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Refresco en cliente (por si el SSR vino vacío / timeout). Tope duro.
   useEffect(() => {
     if (list.length > 0) return;
 
     const ac = new AbortController();
     const kill = window.setTimeout(() => ac.abort(), 5000);
+    const q = empresaSlug
+      ? `?empresa=${encodeURIComponent(empresaSlug)}`
+      : "";
 
     void (async () => {
       try {
-        const res = await fetch("/api/bootstrap", {
+        const res = await fetch(`/api/bootstrap${q}`, {
           cache: "no-store",
           signal: ac.signal,
         });
         if (!res.ok) throw new Error(`bootstrap ${res.status}`);
         const data = (await res.json()) as Bootstrap;
-        setBoot({ ...data, signedIn: false });
+        setBoot({ ...data, signedIn: false, empresaSlug });
         setList(Array.isArray(data.tiendas) ? data.tiendas : []);
-        if ((data.tiendas?.length ?? 0) === 0 && data.setup?.reason) {
-          setError(null);
-        }
       } catch (err) {
         if (ac.signal.aborted) {
           setError((prev) => prev ?? "La carga tardó demasiado. Recarga.");
@@ -90,7 +97,7 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
       ac.abort();
       window.clearTimeout(kill);
     };
-  }, [list.length]);
+  }, [list.length, empresaSlug]);
 
   const appBody = (() => {
     if (error && list.length === 0 && !boot.setup.available) {
@@ -116,11 +123,14 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
           onDone={() => {
             void (async () => {
               try {
-                const res = await fetch("/api/bootstrap", {
+                const q = empresaSlug
+                  ? `?empresa=${encodeURIComponent(empresaSlug)}`
+                  : "";
+                const res = await fetch(`/api/bootstrap${q}`, {
                   cache: "no-store",
                 });
                 const data = (await res.json()) as Bootstrap;
-                setBoot({ ...data, signedIn: false });
+                setBoot({ ...data, signedIn: false, empresaSlug });
                 setList(Array.isArray(data.tiendas) ? data.tiendas : []);
                 setError(null);
               } catch {
@@ -136,6 +146,8 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
         tiendas={list}
         demoHints={boot.demoHints}
         needsSetupSecret={boot.setup.needsSecret}
+        empresaScoped={Boolean(empresaSlug)}
+        portalNote={portalNote}
       />
     );
   })();
@@ -167,8 +179,8 @@ export function HomeClient({ initial }: { initial: Bootstrap }) {
             {
               splashDone,
               tiendas: list.length,
+              empresaSlug,
               error,
-              setup: boot.setup,
               ssrTiendas: initial.tiendas?.length ?? 0,
             },
             null,
