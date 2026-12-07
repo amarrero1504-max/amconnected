@@ -1,15 +1,10 @@
 "use client";
 
-export default function Error({
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function Error({ reset }: { reset: () => void }) {
   return (
     <main className="shell">
       <div className="login-form">
-        <p className="error">Algo falló al cargar.</p>
+        <p className="muted">Cargando de nuevo…</p>
         <button type="button" className="primary" onClick={() => reset()}>
           Reintentar
         </button>

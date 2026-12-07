@@ -1,11 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
-import { loginAction, type LoginState } from "@/app/actions/auth";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 
 type Empresa = { slug: string; nombre: string };
-
-const initial: LoginState = {};
 
 export function LoginForm({
   empresas,
@@ -14,16 +12,50 @@ export function LoginForm({
   empresas: Empresa[];
   demoHints?: { norte?: string; sur?: string } | null;
 }) {
-  const [state, action, pending] = useActionState(loginAction, initial);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [empresa, setEmpresa] = useState(empresas[0]?.slug ?? "");
+  const [pin, setPin] = useState("");
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ empresa, pin }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+        } | null;
+        if (!res.ok || !data?.ok) {
+          setError(data?.error ?? "No se pudo entrar.");
+          return;
+        }
+        router.replace("/caja");
+      } catch {
+        setError("No se pudo contactar el servidor.");
+      }
+    });
+  }
 
   return (
-    <form action={action} className="login-form">
+    <form onSubmit={onSubmit} className="login-form">
       <label className="field">
         <span>Empresa</span>
-        <select name="empresa" required defaultValue={empresas[0]?.slug ?? ""}>
-          {empresas.map((e) => (
-            <option key={e.slug} value={e.slug}>
-              {e.nombre}
+        <select
+          name="empresa"
+          required
+          value={empresa}
+          onChange={(e) => setEmpresa(e.target.value)}
+        >
+          {empresas.map((item) => (
+            <option key={item.slug} value={item.slug}>
+              {item.nombre}
             </option>
           ))}
         </select>
@@ -40,10 +72,12 @@ export function LoginForm({
           required
           minLength={6}
           maxLength={8}
+          value={pin}
+          onChange={(e) => setPin(e.target.value)}
         />
       </label>
 
-      {state.error ? <p className="error">{state.error}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
 
       <button type="submit" disabled={pending} className="primary">
         {pending ? "Entrando…" : "Entrar a caja"}

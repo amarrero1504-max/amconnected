@@ -1,13 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import {
-  buscarCodigoAction,
-  cobrarAction,
-  getCatalogoAction,
-  getVentasAction,
-} from "@/app/actions/pos";
-import { logoutAction } from "@/app/actions/auth";
 
 type Producto = {
   id: string;
@@ -42,6 +36,7 @@ export function CajaPos({
   sucursalNombre: string;
   usuarioNombre: string;
 }) {
+  const router = useRouter();
   const [catalogo, setCatalogo] = useState<Producto[]>([]);
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [carrito, setCarrito] = useState<Linea[]>([]);
@@ -51,12 +46,16 @@ export function CajaPos({
 
   function refresh() {
     startTransition(async () => {
-      const [products, sales] = await Promise.all([
-        getCatalogoAction(),
-        getVentasAction(),
+      const [productsRes, salesRes] = await Promise.all([
+        fetch("/api/pos/catalogo", { cache: "no-store" }),
+        fetch("/api/pos/ventas", { cache: "no-store" }),
       ]);
-      setCatalogo(products);
-      setVentas(sales);
+      if (productsRes.status === 401 || salesRes.status === 401) {
+        router.replace("/");
+        return;
+      }
+      setCatalogo((await productsRes.json()) as Producto[]);
+      setVentas((await salesRes.json()) as Venta[]);
     });
   }
 
@@ -80,7 +79,11 @@ export function CajaPos({
 
   async function onScan(e: React.FormEvent) {
     e.preventDefault();
-    const product = await buscarCodigoAction(codigo);
+    const res = await fetch(
+      `/api/pos/buscar?codigo=${encodeURIComponent(codigo)}`,
+      { cache: "no-store" },
+    );
+    const product = (await res.json()) as Producto | null;
     if (!product) {
       setMensaje("Código no encontrado en esta empresa.");
       return;
@@ -91,17 +94,34 @@ export function CajaPos({
 
   function cobrar() {
     startTransition(async () => {
-      const result = await cobrarAction(
-        carrito.map((l) => ({ productoId: l.id, cantidad: l.cantidad })),
-      );
+      const res = await fetch("/api/pos/cobrar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          lines: carrito.map((l) => ({
+            productoId: l.id,
+            cantidad: l.cantidad,
+          })),
+        }),
+      });
+      const result = (await res.json()) as {
+        ok: boolean;
+        error?: string;
+        totalCentavos?: number;
+      };
       if (!result.ok) {
-        setMensaje(result.error);
+        setMensaje(result.error ?? "No se pudo cobrar");
         return;
       }
       setCarrito([]);
-      setMensaje(`Venta cobrada: ${money(result.totalCentavos)}`);
+      setMensaje(`Venta cobrada: ${money(result.totalCentavos ?? 0)}`);
       refresh();
     });
+  }
+
+  async function logout() {
+    await fetch("/api/logout", { method: "POST" });
+    router.replace("/");
   }
 
   const total = carrito.reduce(
@@ -118,11 +138,9 @@ export function CajaPos({
             {sucursalNombre} · {usuarioNombre}
           </p>
         </div>
-        <form action={logoutAction}>
-          <button type="submit" className="ghost">
-            Salir
-          </button>
-        </form>
+        <button type="button" className="ghost" onClick={logout}>
+          Salir
+        </button>
       </header>
 
       <div className="caja-grid">
