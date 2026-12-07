@@ -15,8 +15,9 @@ export type PosSession = {
 };
 
 const COOKIE = "pos_empresa_session";
+/** Acepta cualquier UUID hex 8-4-4-4-12 (Postgres no exige RFC variant/version). */
 const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Clave efímera solo en memoria del proceso; nunca se escribe en el código. */
 let ephemeralPassword: string | undefined;

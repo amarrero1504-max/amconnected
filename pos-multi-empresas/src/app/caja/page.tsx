@@ -1,10 +1,16 @@
 import { redirect } from "next/navigation";
 import { CajaPos } from "@/components/caja-pos";
-import { ensureDemoSeed } from "@/lib/db";
+import { ensureDemoSeed, ensureSchema } from "@/lib/db";
 import { getSession } from "@/lib/session";
 
 export default async function CajaPage() {
-  await ensureDemoSeed();
+  try {
+    await ensureSchema();
+    await ensureDemoSeed();
+  } catch {
+    // Si la DB falla un momento, igual intentamos leer la sesión.
+  }
+
   const session = await getSession();
   if (!session) redirect("/");
 

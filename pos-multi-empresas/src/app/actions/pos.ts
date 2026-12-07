@@ -9,11 +9,19 @@ import {
 } from "@/lib/tenant";
 
 export async function getCatalogoAction() {
-  return listProductosTenant();
+  try {
+    return await listProductosTenant();
+  } catch {
+    return [];
+  }
 }
 
 export async function buscarCodigoAction(codigo: string) {
-  return findProductoPorCodigo(codigo);
+  try {
+    return await findProductoPorCodigo(codigo);
+  } catch {
+    return null;
+  }
 }
 
 export async function cobrarAction(lines: CartLine[]) {
@@ -29,5 +37,9 @@ export async function cobrarAction(lines: CartLine[]) {
 }
 
 export async function getVentasAction() {
-  return listVentasTenant(15);
+  try {
+    return await listVentasTenant(15);
+  } catch {
+    return [];
+  }
 }

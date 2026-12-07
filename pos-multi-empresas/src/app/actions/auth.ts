@@ -1,7 +1,7 @@
 "use server";
 
-import { redirect } from "next/navigation";
-import { ensureDemoSeed, readDemoPins, sql } from "@/lib/db";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { ensureDemoSeed, ensureSchema, readDemoPins, sql } from "@/lib/db";
 import { verifyPin } from "@/lib/pin";
 import {
   assertLoginAllowed,
@@ -21,92 +21,105 @@ export async function loginAction(
   _prev: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
-  await ensureDemoSeed();
-
-  const empresaSlug = String(formData.get("empresa") ?? "").trim();
-  const pin = String(formData.get("pin") ?? "").trim();
-
-  if (!empresaSlug || !pin) {
-    return { error: "Elige empresa y escribe tu PIN." };
-  }
-  if (!/^\d+$/.test(pin) || pin.length < MIN_PIN || pin.length > MAX_PIN) {
-    return {
-      error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.`,
-    };
-  }
-
-  const attemptKey = loginAttemptKey(empresaSlug, "login");
   try {
-    await assertLoginAllowed(attemptKey);
+    await ensureSchema();
+    await ensureDemoSeed();
+
+    const empresaSlug = String(formData.get("empresa") ?? "").trim();
+    const pin = String(formData.get("pin") ?? "").trim();
+
+    if (!empresaSlug || !pin) {
+      return { error: "Elige empresa y escribe tu PIN." };
+    }
+    if (!/^\d+$/.test(pin) || pin.length < MIN_PIN || pin.length > MAX_PIN) {
+      return {
+        error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.`,
+      };
+    }
+
+    const attemptKey = loginAttemptKey(empresaSlug, "login");
+    try {
+      await assertLoginAllowed(attemptKey);
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Demasiados intentos.",
+      };
+    }
+
+    const empresas = await sql<{ id: string; nombre: string }>(
+      `select id, nombre from empresas where slug = $1 and activa = true limit 1`,
+      [empresaSlug],
+    );
+    const empresa = empresas[0];
+    if (!empresa) {
+      try {
+        await recordLoginFailure(attemptKey);
+      } catch (error) {
+        return {
+          error:
+            error instanceof Error ? error.message : "Demasiados intentos.",
+        };
+      }
+      return { error: "Empresa no encontrada." };
+    }
+
+    const usuarios = await sql<{
+      id: string;
+      nombre: string;
+      pin_hash: string;
+      rol: "cajero" | "admin";
+      sucursal_id: string;
+      sucursal_nombre: string;
+    }>(
+      `select u.id, u.nombre, u.pin_hash, u.rol, u.sucursal_id, s.nombre as sucursal_nombre
+       from usuarios u
+       join sucursales s on s.id = u.sucursal_id and s.empresa_id = u.empresa_id
+       where u.empresa_id = $1 and u.activo = true`,
+      [empresa.id],
+    );
+
+    let matched: (typeof usuarios)[number] | null = null;
+    for (const user of usuarios) {
+      if (await verifyPin(pin, user.pin_hash)) {
+        matched = user;
+        break;
+      }
+    }
+
+    if (!matched) {
+      try {
+        await recordLoginFailure(attemptKey);
+      } catch (error) {
+        return {
+          error:
+            error instanceof Error ? error.message : "Demasiados intentos.",
+        };
+      }
+      return { error: "PIN incorrecto para esta empresa." };
+    }
+
+    await clearLoginFailures(attemptKey);
+
+    await setSession({
+      empresaId: String(empresa.id),
+      empresaNombre: empresa.nombre,
+      usuarioId: String(matched.id),
+      usuarioNombre: matched.nombre,
+      sucursalId: String(matched.sucursal_id),
+      sucursalNombre: matched.sucursal_nombre,
+      rol: matched.rol,
+    });
+
+    redirect("/caja");
   } catch (error) {
+    unstable_rethrow(error);
     return {
-      error: error instanceof Error ? error.message : "Demasiados intentos.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar sesión. Reintenta.",
     };
   }
-
-  const empresas = await sql<{ id: string; nombre: string }>(
-    `select id, nombre from empresas where slug = $1 and activa = true limit 1`,
-    [empresaSlug],
-  );
-  const empresa = empresas[0];
-  if (!empresa) {
-    try {
-      await recordLoginFailure(attemptKey);
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "Demasiados intentos.",
-      };
-    }
-    return { error: "Empresa no encontrada." };
-  }
-
-  const usuarios = await sql<{
-    id: string;
-    nombre: string;
-    pin_hash: string;
-    rol: "cajero" | "admin";
-    sucursal_id: string;
-    sucursal_nombre: string;
-  }>(
-    `select u.id, u.nombre, u.pin_hash, u.rol, u.sucursal_id, s.nombre as sucursal_nombre
-     from usuarios u
-     join sucursales s on s.id = u.sucursal_id and s.empresa_id = u.empresa_id
-     where u.empresa_id = $1 and u.activo = true`,
-    [empresa.id],
-  );
-
-  let matched: (typeof usuarios)[number] | null = null;
-  for (const user of usuarios) {
-    if (await verifyPin(pin, user.pin_hash)) {
-      matched = user;
-      break;
-    }
-  }
-
-  if (!matched) {
-    try {
-      await recordLoginFailure(attemptKey);
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "Demasiados intentos.",
-      };
-    }
-    return { error: "PIN incorrecto para esta empresa." };
-  }
-
-  await clearLoginFailures(attemptKey);
-
-  await setSession({
-    empresaId: empresa.id,
-    empresaNombre: empresa.nombre,
-    usuarioId: matched.id,
-    usuarioNombre: matched.nombre,
-    sucursalId: matched.sucursal_id,
-    sucursalNombre: matched.sucursal_nombre,
-    rol: matched.rol,
-  });
-
-  redirect("/caja");
 }
 
 export async function logoutAction(): Promise<void> {
