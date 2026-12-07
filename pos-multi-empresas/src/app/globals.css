@@ -595,6 +595,235 @@ a.linkish {
   color: var(--brand-blue-dark);
 }
 
+/* Splash amconnected: el logo se “arma” de izquierda a derecha. */
+.amc-loading {
+  position: relative;
+  z-index: 1;
+  width: min(460px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1rem 1.5rem;
+  text-align: center;
+}
+
+.amc-loading-stage {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 21 / 9;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(30, 58, 110, 0.12);
+  box-shadow: 0 18px 48px rgba(15, 35, 70, 0.16);
+}
+
+.amc-loading-glow {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(
+    circle at 35% 50%,
+    rgba(14, 165, 180, 0.28),
+    transparent 55%
+  );
+  animation: amc-glow-pulse 2.2s ease-in-out infinite;
+}
+
+.amc-loading-reveal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  clip-path: inset(0 100% 0 0);
+  animation: amc-reveal-assemble 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.amc-loading-logo {
+  width: 92%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(20, 40, 80, 0.18));
+}
+
+.amc-loading-scan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28%;
+  left: -30%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(14, 165, 180, 0.22),
+    rgba(30, 58, 110, 0.18),
+    transparent
+  );
+  animation: amc-scan 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.amc-loading-nodes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.amc-loading-nodes span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #7ee7f0, #1e3a6e);
+  box-shadow: 0 0 0 0 rgba(14, 165, 180, 0.55);
+  opacity: 0;
+  animation: amc-node-pop 2.4s ease-in-out infinite;
+}
+
+.amc-loading-nodes span:nth-child(1) {
+  top: 58%;
+  left: 18%;
+  animation-delay: 0.45s;
+}
+
+.amc-loading-nodes span:nth-child(2) {
+  top: 42%;
+  left: 36%;
+  animation-delay: 0.9s;
+}
+
+.amc-loading-nodes span:nth-child(3) {
+  top: 48%;
+  left: 52%;
+  animation-delay: 1.35s;
+}
+
+.amc-loading-bar {
+  width: min(280px, 80%);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(30, 58, 110, 0.12);
+  overflow: hidden;
+}
+
+.amc-loading-bar span {
+  display: block;
+  height: 100%;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1e3a6e, #0ea5b4);
+  animation: amc-bar 1.6s ease-in-out infinite;
+}
+
+.amc-loading-label {
+  margin: 0;
+  color: var(--brand-blue-dark);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+@keyframes amc-reveal-assemble {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.55;
+  }
+  55% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  85% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0.85;
+  }
+}
+
+@keyframes amc-scan {
+  0% {
+    left: -30%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    left: 78%;
+    opacity: 0.85;
+  }
+  100% {
+    left: 110%;
+    opacity: 0;
+  }
+}
+
+@keyframes amc-node-pop {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35%,
+  70% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(14, 165, 180, 0);
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes amc-bar {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes amc-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amc-loading-reveal,
+  .amc-loading-scan,
+  .amc-loading-nodes span,
+  .amc-loading-bar span,
+  .amc-loading-glow {
+    animation: none !important;
+  }
+
+  .amc-loading-reveal {
+    clip-path: none;
+    opacity: 1;
+  }
+
+  .amc-loading-nodes span {
+    opacity: 0.85;
+  }
+
+  .amc-loading-bar span {
+    width: 100%;
+    transform: none;
+  }
+}
+
 @media (max-width: 800px) {
   .caja-grid {
     grid-template-columns: 1fr;

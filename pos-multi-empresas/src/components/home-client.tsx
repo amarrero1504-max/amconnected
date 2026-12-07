@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadingAmconnected } from "@/components/loading-amconnected";
 import { LoginForm, type Tienda } from "@/components/login-form";
 import { SetupTest } from "@/components/setup-test";
 
@@ -17,17 +18,32 @@ type Bootstrap = {
   };
 };
 
+const BOOT_TIMEOUT_MS = 15000;
+const MIN_SPLASH_MS = 1400;
+
 export function HomeClient() {
   const router = useRouter();
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [list, setList] = useState<Tienda[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setSplashDone(true), MIN_SPLASH_MS);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+    const ac = new AbortController();
+    const timeout = window.setTimeout(() => ac.abort(), BOOT_TIMEOUT_MS);
+
     (async () => {
       try {
-        const res = await fetch("/api/bootstrap", { cache: "no-store" });
+        const res = await fetch("/api/bootstrap", {
+          cache: "no-store",
+          signal: ac.signal,
+        });
         const data = (await res.json()) as Bootstrap;
         if (cancelled) return;
         if (data.signedIn) {
@@ -36,14 +52,23 @@ export function HomeClient() {
         }
         setBoot(data);
         setList(data.tiendas ?? []);
-      } catch {
-        if (!cancelled) {
-          setError("No se pudo cargar. Recarga la página.");
-        }
+      } catch (err) {
+        if (cancelled) return;
+        const aborted =
+          err instanceof DOMException && err.name === "AbortError";
+        setError(
+          aborted
+            ? "La carga tardó demasiado. Revisa la conexión y recarga."
+            : "No se pudo cargar. Recarga la página.",
+        );
+      } finally {
+        window.clearTimeout(timeout);
       }
     })();
     return () => {
       cancelled = true;
+      ac.abort();
+      window.clearTimeout(timeout);
     };
   }, [router]);
 
@@ -62,12 +87,8 @@ export function HomeClient() {
     );
   }
 
-  if (!boot) {
-    return (
-      <div className="login-card">
-        <p className="muted">Cargando…</p>
-      </div>
-    );
+  if (!boot || !splashDone) {
+    return <LoadingAmconnected label="Armando amconnected…" />;
   }
 
   if (list.length === 0) {

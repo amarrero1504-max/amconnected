@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { LoadingAmconnected } from "@/components/loading-amconnected";
 
 type Plan = {
   id: string;
@@ -37,6 +38,7 @@ function money(centavos: number) {
 export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
   const [setupSecret, setSetupSecret] = useState("");
   const [unlocked, setUnlocked] = useState(!needsSecret);
+  const [booting, setBooting] = useState(!needsSecret);
   const [planes, setPlanes] = useState<Plan[]>([]);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +109,8 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
           setUnlocked(true);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Error al cargar.");
+        } finally {
+          setBooting(false);
         }
       });
     }
@@ -179,6 +183,10 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
         setError("No se pudo contactar el servidor.");
       }
     });
+  }
+
+  if (booting) {
+    return <LoadingAmconnected label="Cargando panel…" />;
   }
 
   if (!unlocked) {
