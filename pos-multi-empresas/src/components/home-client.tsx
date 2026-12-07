@@ -32,53 +32,68 @@ function useDebug(): boolean {
   return on;
 }
 
-export function HomeClient() {
+export function HomeClient({ initial }: { initial: Bootstrap }) {
   const debug = useDebug();
-  const [boot, setBoot] = useState<Bootstrap | null>(null);
-  const [list, setList] = useState<Tienda[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [boot, setBoot] = useState<Bootstrap>(initial);
+  const [list, setList] = useState<Tienda[]>(
+    Array.isArray(initial.tiendas) ? initial.tiendas : [],
+  );
+  const [error, setError] = useState<string | null>(
+    initial.ok || initial.tiendas.length > 0
+      ? null
+      : (initial.setup.reason ?? null),
+  );
   const [splashDone, setSplashDone] = useState(false);
-  const [bootMs, setBootMs] = useState<number | null>(null);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setSplashDone(true), AMC_SPLASH_MS + 500);
+    const finish = () => setSplashDone(true);
+    const t = window.setTimeout(finish, Math.min(AMC_SPLASH_MS + 300, 2200));
     return () => window.clearTimeout(t);
   }, []);
 
+  // Refresco en cliente (por si el SSR vino vacío / timeout). Tope duro.
   useEffect(() => {
-    const started = performance.now();
-    const failSafe = window.setTimeout(() => {
-      setError(
-        (prev) => prev ?? "La carga tardó demasiado. Recarga la página.",
-      );
-    }, 12000);
+    if (list.length > 0) return;
+
+    const ac = new AbortController();
+    const kill = window.setTimeout(() => ac.abort(), 5000);
 
     void (async () => {
       try {
-        const res = await fetch("/api/bootstrap", { cache: "no-store" });
+        const res = await fetch("/api/bootstrap", {
+          cache: "no-store",
+          signal: ac.signal,
+        });
         if (!res.ok) throw new Error(`bootstrap ${res.status}`);
         const data = (await res.json()) as Bootstrap;
-        window.clearTimeout(failSafe);
-        setBootMs(Math.round(performance.now() - started));
-        // No redirigir a /caja desde aquí (evita bucle home↔caja).
         setBoot({ ...data, signedIn: false });
         setList(Array.isArray(data.tiendas) ? data.tiendas : []);
+        if ((data.tiendas?.length ?? 0) === 0 && data.setup?.reason) {
+          setError(null);
+        }
       } catch (err) {
-        window.clearTimeout(failSafe);
-        setBootMs(Math.round(performance.now() - started));
-        setError(
-          err instanceof Error
-            ? `No se pudo cargar (${err.message}). Recarga.`
-            : "No se pudo cargar. Recarga la página.",
-        );
+        if (ac.signal.aborted) {
+          setError((prev) => prev ?? "La carga tardó demasiado. Recarga.");
+        } else {
+          setError(
+            err instanceof Error
+              ? `No se pudo cargar (${err.message}). Recarga.`
+              : "No se pudo cargar. Recarga la página.",
+          );
+        }
+      } finally {
+        window.clearTimeout(kill);
       }
     })();
 
-    return () => window.clearTimeout(failSafe);
-  }, []);
+    return () => {
+      ac.abort();
+      window.clearTimeout(kill);
+    };
+  }, [list.length]);
 
   const appBody = (() => {
-    if (error) {
+    if (error && list.length === 0 && !boot.setup.available) {
       return (
         <div className="login-card">
           <p className="error">{error}</p>
@@ -92,22 +107,12 @@ export function HomeClient() {
         </div>
       );
     }
-    if (!boot) {
-      return (
-        <div className="login-card">
-          <p className="login-brand-mark">POS</p>
-          <h1 className="login-title">Punto de venta</h1>
-          <p className="brand-credit">By: A.Marrero</p>
-          <p className="muted">Cargando tiendas…</p>
-        </div>
-      );
-    }
     if (list.length === 0) {
       return (
         <SetupTest
           needsSecret={boot.setup.needsSecret}
           available={boot.setup.available}
-          unavailableReason={boot.setup.reason}
+          unavailableReason={boot.setup.reason ?? error ?? undefined}
           onDone={() => {
             void (async () => {
               try {
@@ -117,6 +122,7 @@ export function HomeClient() {
                 const data = (await res.json()) as Bootstrap;
                 setBoot({ ...data, signedIn: false });
                 setList(Array.isArray(data.tiendas) ? data.tiendas : []);
+                setError(null);
               } catch {
                 setError("No se pudo recargar. Intenta de nuevo.");
               }
@@ -136,31 +142,34 @@ export function HomeClient() {
 
   return (
     <>
-      {/* Capa app siempre en el DOM debajo del splash. El CSS oculta el splash aunque falle React. */}
       <div className="amc-app-layer" aria-hidden={!splashDone}>
         {appBody}
       </div>
 
-      <div
-        className={`amc-splash-layer${splashDone ? " is-done" : ""}`}
-        aria-hidden={splashDone}
-      >
-        <LoadingAmconnected
-          label="Armando amconnected…"
-          onFinished={() => setSplashDone(true)}
-        />
-      </div>
+      {!splashDone ? (
+        <div
+          className="amc-splash-layer"
+          aria-hidden
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) setSplashDone(true);
+          }}
+        >
+          <LoadingAmconnected
+            label="Armando amconnected…"
+            onFinished={() => setSplashDone(true)}
+          />
+        </div>
+      ) : null}
 
       {debug ? (
         <pre className="amc-debug">
           {JSON.stringify(
             {
               splashDone,
-              hasBoot: Boolean(boot),
               tiendas: list.length,
-              bootMs,
               error,
-              setup: boot?.setup ?? null,
+              setup: boot.setup,
+              ssrTiendas: initial.tiendas?.length ?? 0,
             },
             null,
             2,
