@@ -122,6 +122,21 @@ export async function ensureDemoSeed(): Promise<void> {
       ('22222222-2222-2222-2222-222222222222', '750001', 'Coca-Cola 600ml', 2000, 12),
       ('22222222-2222-2222-2222-222222222222', '750003', 'Agua 1L', 1200, 30)`,
   );
+
+  const plan = await sql<{ id: string }>(
+    `select id from planes where codigo = 'basico' limit 1`,
+  );
+  if (plan[0]) {
+    const vence = new Date();
+    vence.setUTCDate(vence.getUTCDate() + 30);
+    await sql(
+      `insert into suscripciones (empresa_id, plan_id, estado, inicia_en, vence_en) values
+        ('11111111-1111-1111-1111-111111111111', $1::uuid, 'activa', now(), $2::timestamptz),
+        ('22222222-2222-2222-2222-222222222222', $1::uuid, 'activa', now(), $2::timestamptz)
+       on conflict (empresa_id) do nothing`,
+      [plan[0].id, vence.toISOString()],
+    );
+  }
 }
 
 export function readDemoPins(): { norte: string; sur: string } | null {

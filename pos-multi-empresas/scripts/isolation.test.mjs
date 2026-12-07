@@ -47,6 +47,19 @@ async function setup() {
       ('11111111-1111-1111-1111-111111111111', '750001', 'Coca Norte', 1800, 40),
       ('22222222-2222-2222-2222-222222222222', '750001', 'Coca Sur', 2000, 12)`,
   );
+
+  const plan = await db.query(
+    `select id from planes where codigo = 'basico' limit 1`,
+  );
+  assert.equal(plan.rows.length, 1);
+  const vence = new Date();
+  vence.setUTCDate(vence.getUTCDate() + 30);
+  await db.query(
+    `insert into suscripciones (empresa_id, plan_id, estado, inicia_en, vence_en) values
+      ('11111111-1111-1111-1111-111111111111', $1::uuid, 'activa', now(), $2::timestamptz),
+      ('22222222-2222-2222-2222-222222222222', $1::uuid, 'activa', now(), $2::timestamptz)`,
+    [plan.rows[0].id, vence.toISOString()],
+  );
   return db;
 }
 
@@ -114,4 +127,42 @@ test("fingerprint de aislamiento: catálogos no compartidos", async () => {
     .slice(0, 16);
   assert.equal(all.rows.length, 2);
   assert.match(fingerprint, /^[a-f0-9]{16}$/);
+});
+
+test("empresa con suscripción vencida no aparece como vigente", async () => {
+  const db = await setup();
+  await db.query(
+    `update suscripciones
+     set estado = 'vencida', vence_en = now() - interval '1 day'
+     where empresa_id = '11111111-1111-1111-1111-111111111111'`,
+  );
+  const vigentes = await db.query(
+    `select e.slug
+     from empresas e
+     join suscripciones s on s.empresa_id = e.id
+     where s.estado in ('trial', 'activa') and s.vence_en > now()`,
+  );
+  assert.equal(vigentes.rows.length, 1);
+  assert.equal(vigentes.rows[0].slug, "sur");
+});
+
+test("crear empresa nueva trae plan y no mezcla datos", async () => {
+  const db = await setup();
+  const plan = await db.query(`select id from planes where codigo = 'pro'`);
+  assert.equal(plan.rows.length, 1);
+  await db.query(
+    `insert into empresas (id, slug, nombre) values
+      ('33333333-3333-3333-3333-333333333333', 'centro', 'Abarrotes Centro')`,
+  );
+  await db.query(
+    `insert into suscripciones (empresa_id, plan_id, estado, inicia_en, vence_en)
+     values ('33333333-3333-3333-3333-333333333333', $1::uuid, 'trial', now(), now() + interval '14 days')`,
+    [plan.rows[0].id],
+  );
+  const count = await db.query(`select count(*)::int as c from suscripciones`);
+  assert.equal(count.rows[0].c, 3);
+  const productosCentro = await db.query(
+    `select id from productos where empresa_id = '33333333-3333-3333-3333-333333333333'`,
+  );
+  assert.equal(productosCentro.rows.length, 0);
 });

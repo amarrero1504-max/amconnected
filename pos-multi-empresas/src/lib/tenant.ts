@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql, withTransaction } from "./db";
 import { getSession, type PosSession } from "./session";
+import { assertSuscripcionVigente } from "./suscripciones";
 
 export class TenantError extends Error {
   constructor(message: string) {
@@ -97,6 +98,7 @@ function normalizeLines(lines: CartLine[]): CartLine[] {
 
 export async function cobrarVenta(lines: CartLine[]) {
   const t = await requireTenant();
+  await assertSuscripcionVigente(t.empresaId);
   const normalized = normalizeLines(lines);
 
   return withTransaction(async (query) => {

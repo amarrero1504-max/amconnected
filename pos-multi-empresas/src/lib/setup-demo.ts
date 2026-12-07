@@ -68,6 +68,20 @@ export async function createDemoEmpresas(): Promise<CreatedDemo> {
         ($2::uuid, '750003', 'Agua 1L', 1200, 30)`,
       [empresaNorte, empresaSur],
     );
+
+    const plan = await query<{ id: string }>(
+      `select id from planes where codigo = 'basico' limit 1`,
+    );
+    if (plan[0]) {
+      const vence = new Date();
+      vence.setUTCDate(vence.getUTCDate() + 30);
+      await query(
+        `insert into suscripciones (empresa_id, plan_id, estado, inicia_en, vence_en) values
+          ($1::uuid, $3::uuid, 'activa', now(), $4::timestamptz),
+          ($2::uuid, $3::uuid, 'activa', now(), $4::timestamptz)`,
+        [empresaNorte, empresaSur, plan[0].id, vence.toISOString()],
+      );
+    }
   });
 
   return {
