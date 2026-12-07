@@ -88,5 +88,11 @@ export function HomeClient() {
     );
   }
 
-  return <LoginForm empresas={list} demoHints={boot.demoHints} />;
+  return (
+    <LoginForm
+      empresas={list}
+      demoHints={boot.demoHints}
+      needsSetupSecret={boot.setup.needsSecret}
+    />
+  );
 }

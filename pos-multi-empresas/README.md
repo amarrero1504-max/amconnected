@@ -8,6 +8,7 @@ Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, s
 2. Si no hay empresas, pulsa **Preparar prueba** (en la nube pide la clave `SETUP_SECRET`).
 3. Anota los PIN que aparecen **una sola vez** (se generan al momento; no están en el código).
 4. Entra a Norte, cobra; sal; entra a Sur — no debe ver la venta de Norte.
+5. Si perdiste un PIN: **Resetear PIN** + `SETUP_SECRET` (se muestra uno nuevo una sola vez).
 
 ## Secretos
 

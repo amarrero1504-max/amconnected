@@ -8,15 +8,24 @@ type Empresa = { slug: string; nombre: string };
 export function LoginForm({
   empresas,
   demoHints,
+  needsSetupSecret = true,
 }: {
   empresas: Empresa[];
   demoHints?: { norte?: string; sur?: string } | null;
+  needsSetupSecret?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [empresa, setEmpresa] = useState(empresas[0]?.slug ?? "");
   const [pin, setPin] = useState("");
+  const [showReset, setShowReset] = useState(false);
+  const [setupSecret, setSetupSecret] = useState("");
+  const [resetResult, setResetResult] = useState<{
+    empresa: string;
+    cajero: string;
+    pin: string;
+  } | null>(null);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,45 +52,141 @@ export function LoginForm({
     });
   }
 
+  function onReset(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setResetResult(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/reset-pin", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ empresa, setupSecret }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          empresa?: string;
+          cajero?: string;
+          pin?: string;
+        } | null;
+        if (!res.ok || !data?.ok || !data.pin || !data.empresa || !data.cajero) {
+          setError(data?.error ?? "No se pudo resetear el PIN.");
+          return;
+        }
+        setResetResult({
+          empresa: data.empresa,
+          cajero: data.cajero,
+          pin: data.pin,
+        });
+        setPin(data.pin);
+        setSetupSecret("");
+      } catch {
+        setError("No se pudo contactar el servidor.");
+      }
+    });
+  }
+
   return (
-    <form onSubmit={onSubmit} className="login-form">
-      <label className="field">
-        <span>Empresa</span>
-        <select
-          name="empresa"
-          required
-          value={empresa}
-          onChange={(e) => setEmpresa(e.target.value)}
+    <div className="login-form">
+      <form onSubmit={onSubmit}>
+        <label className="field">
+          <span>Empresa</span>
+          <select
+            name="empresa"
+            required
+            value={empresa}
+            onChange={(e) => {
+              setEmpresa(e.target.value);
+              setResetResult(null);
+            }}
+          >
+            {empresas.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="field">
+          <span>PIN del cajero</span>
+          <input
+            name="pin"
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+            placeholder="••••••"
+            required
+            minLength={6}
+            maxLength={8}
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+          />
+        </label>
+
+        {error ? <p className="error">{error}</p> : null}
+
+        <button type="submit" disabled={pending} className="primary">
+          {pending ? "Entrando…" : "Entrar a caja"}
+        </button>
+      </form>
+
+      <p className="muted">
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            setShowReset((v) => !v);
+            setError(null);
+          }}
         >
-          {empresas.map((item) => (
-            <option key={item.slug} value={item.slug}>
-              {item.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
+          {showReset ? "Cancelar reset" : "Resetear PIN"}
+        </button>
+      </p>
 
-      <label className="field">
-        <span>PIN del cajero</span>
-        <input
-          name="pin"
-          type="password"
-          inputMode="numeric"
-          autoComplete="current-password"
-          placeholder="••••••"
-          required
-          minLength={6}
-          maxLength={8}
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
-        />
-      </label>
+      {showReset ? (
+        <form onSubmit={onReset}>
+          <p className="muted">
+            Usa la misma clave <code>SETUP_SECRET</code> de los secretos de la
+            app. Se genera un PIN nuevo para el cajero de la empresa elegida.
+          </p>
+          {needsSetupSecret ? (
+            <label className="field">
+              <span>Clave de setup</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={setupSecret}
+                onChange={(e) => setSetupSecret(e.target.value)}
+                placeholder="SETUP_SECRET"
+                required
+                minLength={16}
+              />
+            </label>
+          ) : null}
+          <button
+            type="submit"
+            className="primary"
+            disabled={
+              pending ||
+              (needsSetupSecret && setupSecret.trim().length < 16)
+            }
+          >
+            {pending ? "Reseteando…" : "Generar PIN nuevo"}
+          </button>
+        </form>
+      ) : null}
 
-      {error ? <p className="error">{error}</p> : null}
-
-      <button type="submit" disabled={pending} className="primary">
-        {pending ? "Entrando…" : "Entrar a caja"}
-      </button>
+      {resetResult ? (
+        <div className="hints">
+          <p className="flash">PIN nuevo (guárdalo; solo se muestra ahora):</p>
+          <p>
+            <strong>{resetResult.empresa}</strong> — {resetResult.cajero} · PIN{" "}
+            <code>{resetResult.pin}</code>
+          </p>
+        </div>
+      ) : null}
 
       {demoHints?.norte && demoHints?.sur ? (
         <div className="hints">
@@ -95,11 +200,11 @@ export function LoginForm({
             <code>{demoHints.sur}</code>
           </p>
         </div>
-      ) : (
+      ) : !resetResult ? (
         <p className="muted">
-          Elige tu empresa e ingresa el PIN que te asignó el administrador.
+          Elige tu empresa e ingresa el PIN. Si lo perdiste, usa Resetear PIN.
         </p>
-      )}
-    </form>
+      ) : null}
+    </div>
   );
 }
