@@ -26,6 +26,7 @@ export async function GET() {
     let tiendas: TiendaBootstrap[] = [];
     try {
       await ensureDemoSeed();
+      // Solo tiendas de empresas con suscripción vigente (trial/activa y no vencida).
       const rows = await sql<{
         id: string;
         codigo: string;
@@ -36,7 +37,11 @@ export async function GET() {
         `select s.id, s.codigo, s.nombre, e.slug as empresa_slug, e.nombre as empresa_nombre
          from sucursales s
          join empresas e on e.id = s.empresa_id
-         where s.activa = true and e.activa = true
+         join suscripciones sub on sub.empresa_id = e.id
+         where s.activa = true
+           and e.activa = true
+           and sub.estado in ('trial', 'activa')
+           and sub.vence_en > now()
          order by e.nombre, s.nombre`,
       );
       tiendas = rows.map((r) => ({

@@ -9,6 +9,7 @@ import {
   noteLoginFailure,
 } from "@/lib/rate-limit";
 import { setSession } from "@/lib/session";
+import { assertSuscripcionVigente } from "@/lib/suscripciones";
 
 /** Como en POS 3B: PIN numérico corto; sin forzar 6–8. */
 const MIN_PIN = 3;
@@ -52,6 +53,18 @@ export async function performLogin(input: {
   const tienda = tiendas[0];
   if (!tienda) {
     return { ok: false, error: "Tienda no encontrada." };
+  }
+
+  try {
+    await assertSuscripcionVigente(String(tienda.empresa_id));
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Suscripción no vigente para esta empresa.",
+    };
   }
 
   const attemptKey = loginThrottleKey(tienda.empresa_slug, input.source);

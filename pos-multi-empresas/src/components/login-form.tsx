@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { InputPin } from "@/components/input-pin";
@@ -306,6 +307,12 @@ export function LoginForm({
           </p>
         </div>
       ) : null}
+
+      <p className="muted login-hint-sm">
+        <Link href="/admin" className="linkish">
+          Crear empresas y suscripciones
+        </Link>
+      </p>
     </div>
   );
 }

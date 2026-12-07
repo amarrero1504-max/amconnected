@@ -1,24 +1,35 @@
 @import "tailwindcss";
 
+/* Tokens del POS 3B en producción (aba3bpos.netlify.app). */
 :root {
-  --ink: #14201b;
-  --muted: #5b6b63;
-  --paper: #eef3ef;
-  --panel: rgba(255, 255, 255, 0.78);
-  --line: rgba(20, 32, 27, 0.12);
-  --accent: #0f7a55;
-  --accent-ink: #063526;
-  --danger: #9b2c2c;
-  --glow: #c8e6d5;
-  --background: var(--paper);
+  --brand-blue: #3b66b5;
+  --brand-blue-dark: #2d4f8c;
+  --brand-gold: #e19929;
+  --brand-gold-dark: #c47f15;
+  --brand-olive: #b5b03e;
+  --brand-red: #ff3131;
+  --brand-green: #2e7d32;
+  --surface: #f6f3e8;
+  --card: #ffffff;
+  --ink: #1a1a1a;
+  --muted: #3f3f3f;
+  --paper: var(--surface);
+  --panel: rgba(255, 255, 255, 0.94);
+  --line: rgba(59, 102, 181, 0.18);
+  --accent: var(--brand-blue);
+  --accent-ink: var(--brand-blue-dark);
+  --danger: var(--brand-red);
+  --glow: rgba(59, 102, 181, 0.18);
+  --background: var(--surface);
   --foreground: var(--ink);
+  --titulo: #1e3a6e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-pos), "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-pos), "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 * {
@@ -30,10 +41,12 @@ body {
   min-height: 100vh;
   color: var(--ink);
   font-family: var(--font-sans);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, var(--glow), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #d9e7ff, transparent 50%),
-    linear-gradient(165deg, #f7faf7 0%, #e7eee9 45%, #dfe8f2 100%);
+  background: linear-gradient(
+    165deg,
+    var(--brand-olive) 0%,
+    var(--brand-gold) 35%,
+    var(--surface) 85%
+  );
 }
 
 button,
@@ -62,13 +75,19 @@ select {
   overflow: hidden;
 }
 
+.login-shell.admin-page {
+  align-items: flex-start;
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
 .login-shell-deco {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(700px 420px at 15% 10%, rgba(15, 122, 85, 0.22), transparent 60%),
-    radial-gradient(560px 360px at 90% 80%, rgba(100, 140, 180, 0.18), transparent 55%);
+    radial-gradient(700px 420px at 15% 10%, rgba(225, 153, 41, 0.28), transparent 60%),
+    radial-gradient(560px 360px at 90% 80%, rgba(59, 102, 181, 0.22), transparent 55%);
 }
 
 .login-card,
@@ -90,7 +109,11 @@ select {
 }
 
 .login-card {
-  border-top: 4px solid var(--accent);
+  border-top: 4px solid var(--brand-red);
+}
+
+.admin-card {
+  width: min(440px, 100%);
 }
 
 .login-card-accent {
@@ -120,12 +143,12 @@ select {
 .login-title,
 .brand {
   margin: 0;
-  font-family: var(--font-display), Georgia, serif;
-  font-weight: 560;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: clamp(1.65rem, 4vw, 2.15rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--titulo);
 }
 
 .brand-credit {
@@ -165,12 +188,17 @@ select {
 
 .btn-gold {
   border: 0;
-  border-radius: 999px;
+  border-radius: 10px;
   padding: 0.8rem 1.1rem;
   cursor: pointer;
-  background: linear-gradient(180deg, #c9a227, #a8841a);
-  color: #1a1405;
+  background: linear-gradient(
+    180deg,
+    var(--brand-gold) 0%,
+    var(--brand-gold-dark) 100%
+  );
+  color: #1a1a1a;
   font-weight: 700;
+  box-shadow: 0 4px 14px rgba(225, 153, 41, 0.4);
 }
 
 .login-tienda-badge {
@@ -183,10 +211,30 @@ select {
   display: inline-block;
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
-  background: rgba(15, 122, 85, 0.12);
-  color: var(--accent-ink);
+  background: rgba(59, 102, 181, 0.12);
+  color: var(--brand-blue-dark);
   font-size: 0.86rem;
   font-weight: 650;
+}
+
+.badge-ok,
+.badge-warn {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badge-ok {
+  background: rgba(46, 125, 50, 0.14);
+  color: var(--brand-green);
+}
+
+.badge-warn {
+  background: rgba(255, 49, 49, 0.12);
+  color: var(--brand-red);
 }
 
 .login-hint,
@@ -311,9 +359,15 @@ select {
 }
 
 .primary {
-  background: var(--accent);
-  color: #f4fff9;
+  background: linear-gradient(
+    180deg,
+    var(--brand-blue) 0%,
+    var(--brand-blue-dark) 100%
+  );
+  color: #fff;
   font-weight: 700;
+  box-shadow: 0 4px 14px rgba(59, 102, 181, 0.35);
+  border-radius: 10px;
 }
 
 .primary:disabled {
@@ -460,6 +514,87 @@ select {
   font-weight: 600;
 }
 
+.admin-shell {
+  width: min(920px, calc(100% - 2rem));
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.admin-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--line);
+}
+
+.admin-title {
+  margin: 0.15rem 0;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  color: var(--titulo);
+}
+
+.admin-form {
+  display: grid;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+  text-align: left;
+}
+
+.admin-list li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-list.empresas li {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-list .muted {
+  display: block;
+}
+
+.flash-panel {
+  border-color: rgba(225, 153, 41, 0.45);
+  background: rgba(225, 153, 41, 0.1);
+}
+
+.admin-shell .panel {
+  width: 100%;
+  text-align: left;
+}
+
+a.ghost,
+a.linkish {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+a.linkish {
+  text-decoration: underline;
+  color: var(--brand-blue-dark);
+}
+
 @media (max-width: 800px) {
   .caja-grid {
     grid-template-columns: 1fr;
@@ -467,5 +602,9 @@ select {
 
   .caja-grid .panel:last-child {
     grid-column: auto;
+  }
+
+  .admin-list.empresas li {
+    grid-template-columns: 1fr;
   }
 }
