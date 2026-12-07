@@ -19,8 +19,7 @@ const COOKIE = "pos_empresa_session";
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Clave efímera solo en memoria del proceso; nunca se escribe en el código. */
-let ephemeralPassword: string | undefined;
+type GlobalSession = typeof globalThis & { __posSessionPassword?: string };
 
 function sessionPassword(): string {
   const fromEnv = process.env.SESSION_PASSWORD?.trim() ?? "";
@@ -33,9 +32,11 @@ function sessionPassword(): string {
     );
   }
 
-  // Desarrollo local sin secreto: una clave aleatoria por proceso (no forjable desde el repo).
-  ephemeralPassword ??= randomBytes(32).toString("hex");
-  return ephemeralPassword;
+  // Local sin secreto: una clave por proceso en globalThis (Turbopack puede
+  // duplicar el módulo entre /api/login y /caja; un let de módulo no basta).
+  const g = globalThis as GlobalSession;
+  g.__posSessionPassword ??= randomBytes(32).toString("hex");
+  return g.__posSessionPassword;
 }
 
 function isSessionShape(data: unknown): data is PosSession {
