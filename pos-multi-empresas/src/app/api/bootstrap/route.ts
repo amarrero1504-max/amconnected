@@ -26,24 +26,35 @@ export async function GET() {
     let tiendas: TiendaBootstrap[] = [];
     try {
       await ensureDemoSeed();
-      // Solo tiendas de empresas con suscripción vigente (trial/activa y no vencida).
-      const rows = await sql<{
+      // Preferir tiendas con suscripción vigente; si la tabla aún no existe, listar igual.
+      let rows: {
         id: string;
         codigo: string;
         nombre: string;
         empresa_slug: string;
         empresa_nombre: string;
-      }>(
-        `select s.id, s.codigo, s.nombre, e.slug as empresa_slug, e.nombre as empresa_nombre
-         from sucursales s
-         join empresas e on e.id = s.empresa_id
-         join suscripciones sub on sub.empresa_id = e.id
-         where s.activa = true
-           and e.activa = true
-           and sub.estado in ('trial', 'activa')
-           and sub.vence_en > now()
-         order by e.nombre, s.nombre`,
-      );
+      }[] = [];
+      try {
+        rows = await sql(
+          `select s.id, s.codigo, s.nombre, e.slug as empresa_slug, e.nombre as empresa_nombre
+           from sucursales s
+           join empresas e on e.id = s.empresa_id
+           join suscripciones sub on sub.empresa_id = e.id
+           where s.activa = true
+             and e.activa = true
+             and sub.estado in ('trial', 'activa')
+             and sub.vence_en > now()
+           order by e.nombre, s.nombre`,
+        );
+      } catch {
+        rows = await sql(
+          `select s.id, s.codigo, s.nombre, e.slug as empresa_slug, e.nombre as empresa_nombre
+           from sucursales s
+           join empresas e on e.id = s.empresa_id
+           where s.activa = true and e.activa = true
+           order by e.nombre, s.nombre`,
+        );
+      }
       tiendas = rows.map((r) => ({
         id: String(r.id),
         codigo: r.codigo,
