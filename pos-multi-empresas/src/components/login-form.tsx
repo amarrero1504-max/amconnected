@@ -15,18 +15,23 @@ export type Tienda = {
 
 const TIENDA_FIJA_KEY = "pos_tienda_fija_id";
 
-function etiquetaTienda(t: Tienda) {
-  return `${t.empresaNombre} · ${t.nombre}`;
+function etiquetaTienda(t: Tienda, scoped: boolean) {
+  return scoped ? t.nombre : `${t.empresaNombre} · ${t.nombre}`;
 }
 
 export function LoginForm({
   tiendas,
   demoHints,
   needsSetupSecret = true,
+  empresaScoped = false,
+  portalNote,
 }: {
   tiendas: Tienda[];
   demoHints?: { norte?: string; sur?: string } | null;
   needsSetupSecret?: boolean;
+  /** true cuando entraron por /e/slug: solo sucursales de esa empresa. */
+  empresaScoped?: boolean;
+  portalNote?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -175,7 +180,7 @@ export function LoginForm({
             >
               {tiendas.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {etiquetaTienda(t)}
+                  {etiquetaTienda(t, empresaScoped)}
                 </option>
               ))}
             </select>
@@ -197,7 +202,9 @@ export function LoginForm({
         <div className="login-tienda-badge">
           <span className="badge">
             Tienda asignada:{" "}
-            {seleccionada ? etiquetaTienda(seleccionada) : "—"}
+            {seleccionada
+              ? etiquetaTienda(seleccionada, empresaScoped)
+              : "—"}
           </span>
           <p className="muted login-hint-sm">Fijada en este navegador</p>
           <button
@@ -294,25 +301,41 @@ export function LoginForm({
         </div>
       ) : null}
 
-      {demoHints?.norte && demoHints?.sur ? (
+      {demoHints?.norte || demoHints?.sur ? (
         <div className="hints">
           <p className="muted">Solo entorno local (no se publica):</p>
-          <p>
-            <strong>Abarrotes Norte · Norte Centro</strong> — Ana · PIN{" "}
-            <code>{demoHints.norte}</code>
-          </p>
-          <p>
-            <strong>Mini Market Sur · Sur Plaza</strong> — Luis · PIN{" "}
-            <code>{demoHints.sur}</code>
-          </p>
+          {demoHints.norte ? (
+            <p>
+              <strong>Abarrotes Norte · Norte Centro</strong> — Ana · PIN{" "}
+              <code>{demoHints.norte}</code>
+              {" · "}
+              <Link href="/e/norte" className="linkish">
+                /e/norte
+              </Link>
+            </p>
+          ) : null}
+          {demoHints.sur ? (
+            <p>
+              <strong>Mini Market Sur · Sur Plaza</strong> — Luis · PIN{" "}
+              <code>{demoHints.sur}</code>
+              {" · "}
+              <Link href="/e/sur" className="linkish">
+                /e/sur
+              </Link>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      <p className="muted login-hint-sm">
-        <Link href="/admin" className="linkish">
-          Crear empresas y suscripciones
-        </Link>
-      </p>
+      {portalNote ? <p className="muted login-hint-sm">{portalNote}</p> : null}
+
+      {!empresaScoped ? (
+        <p className="muted login-hint-sm">
+          <Link href="/admin" className="linkish">
+            Crear empresas y suscripciones
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

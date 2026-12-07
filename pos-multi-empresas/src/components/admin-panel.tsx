@@ -246,11 +246,22 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
       {createdPin ? (
         <div className="panel flash-panel">
           <p className="flash">
-            Empresa creada. Guarda este PIN; solo se muestra ahora.
+            Empresa creada. Guarda el PIN y envíales su enlace; el PIN solo se
+            muestra ahora.
           </p>
           <p>
-            <strong>{createdPin.empresa}</strong> ({createdPin.slug}) —{" "}
-            {createdPin.admin} · PIN <code>{createdPin.pin}</code>
+            <strong>{createdPin.empresa}</strong> — {createdPin.admin} · PIN{" "}
+            <code>{createdPin.pin}</code>
+          </p>
+          <p className="muted">
+            Enlace para esa tienda:{" "}
+            <Link href={`/e/${createdPin.slug}`} className="linkish">
+              /e/{createdPin.slug}
+            </Link>
+            <span className="muted">
+              {" "}
+              (solo ve sus sucursales; no ve a otras empresas)
+            </span>
           </p>
         </div>
       ) : null}
@@ -337,8 +348,11 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
               <div>
                 <strong>{e.nombre}</strong>
                 <span className="muted">
-                  {e.slug} · {e.planNombre ?? "sin plan"} ·{" "}
-                  {e.estado ?? "—"}
+                  <Link href={`/e/${e.slug}`} className="linkish">
+                    /e/{e.slug}
+                  </Link>
+                  {" · "}
+                  {e.planNombre ?? "sin plan"} · {e.estado ?? "—"}
                   {e.venceEn
                     ? ` · vence ${new Date(e.venceEn).toLocaleDateString("es-MX")}`
                     : ""}

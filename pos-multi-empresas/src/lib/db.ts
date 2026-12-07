@@ -1,15 +1,19 @@
 import "server-only";
 
 import { readdir, readFile } from "node:fs/promises";
-import { randomInt } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
-let seeded = false;
-let localDemoPins: { norte: string; sur: string } | null = null;
+
+/** Turbopack/Next pueden duplicar el módulo: un solo PGlite en globalThis. */
+type GlobalDb = typeof globalThis & {
+  __posPglite?: Promise<PGlite>;
+  __posDemoSeeded?: boolean;
+  __posDemoPins?: { norte: string; sur: string } | null;
+};
+const g = globalThis as GlobalDb;
 
 type QueryFn = <T = Record<string, unknown>>(
   text: string,
@@ -30,11 +34,11 @@ export async function sql<T = Record<string, unknown>>(
     return (await pool.query(text, params)).rows as T[];
   }
 
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
+  g.__posPglite ??= startLocal().catch((error: unknown) => {
+    g.__posPglite = undefined;
     throw error;
   });
-  const db = await local;
+  const db = await g.__posPglite;
   return (await db.query<T>(text, params)).rows;
 }
 
@@ -73,11 +77,11 @@ export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Pr
     }
   }
 
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
+  g.__posPglite ??= startLocal().catch((error: unknown) => {
+    g.__posPglite = undefined;
     throw error;
   });
-  const db = await local;
+  const db = await g.__posPglite;
   await db.exec("begin");
   try {
     const query: QueryFn = async (text, params = []) =>
@@ -100,22 +104,38 @@ function demoSeedEnabled(): boolean {
   return true;
 }
 
-/** Demo en PGlite (sin DATABASE_URL). PIN aleatorios en memoria del proceso. */
+/** Demo en PGlite (sin DATABASE_URL). PINs fijos para que SSR y /api coincidan. */
 export async function ensureDemoSeed(): Promise<void> {
-  if (seeded) return;
-  seeded = true;
+  if (g.__posDemoSeeded) return;
+  g.__posDemoSeeded = true;
 
   if (!demoSeedEnabled()) return;
+
+  const { hashPin } = await import("./pin");
+  // Fijos en local: el HTML SSR y /api/login comparten los mismos hashes.
+  const pinNorte = "246810";
+  const pinSur = "135791";
+  g.__posDemoPins = { norte: pinNorte, sur: pinSur };
+  const hashNorte = await hashPin(pinNorte);
+  const hashSur = await hashPin(pinSur);
 
   const existing = await sql<{ c: number }>(
     "select count(*)::int as c from empresas",
   );
-  if ((existing[0]?.c ?? 0) > 0) return;
-
-  const { hashPin } = await import("./pin");
-  const pinNorte = String(randomInt(100000, 999999));
-  const pinSur = String(randomInt(100000, 999999));
-  localDemoPins = { norte: pinNorte, sur: pinSur };
+  if ((existing[0]?.c ?? 0) > 0) {
+    // Alinea PINs demo aunque el seed ya existía con valores viejos.
+    await sql(
+      `update usuarios set pin_hash = $1
+       where id = 'a1111111-1111-1111-1111-111111111111'`,
+      [hashNorte],
+    );
+    await sql(
+      `update usuarios set pin_hash = $1
+       where id = 'b2222222-2222-2222-2222-222222222222'`,
+      [hashSur],
+    );
+    return;
+  }
 
   await sql(
     `insert into empresas (id, slug, nombre) values
@@ -131,7 +151,7 @@ export async function ensureDemoSeed(): Promise<void> {
     `insert into usuarios (id, empresa_id, sucursal_id, nombre, pin_hash, rol) values
       ('a1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', $1, 'cajero'),
       ('b2222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Luis', $2, 'cajero')`,
-    [await hashPin(pinNorte), await hashPin(pinSur)],
+    [hashNorte, hashSur],
   );
   await sql(
     `insert into productos (empresa_id, codigo, nombre, precio_centavos, stock) values
@@ -159,7 +179,7 @@ export async function ensureDemoSeed(): Promise<void> {
 
 export function readDemoPins(): { norte: string; sur: string } | null {
   if (!demoSeedEnabled()) return null;
-  return localDemoPins;
+  return g.__posDemoPins ?? { norte: "246810", sur: "135791" };
 }
 
 let schemaReady = false;
