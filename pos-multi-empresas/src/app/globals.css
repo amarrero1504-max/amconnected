@@ -595,6 +595,61 @@ a.linkish {
   color: var(--brand-blue-dark);
 }
 
+/* Capas: el splash NO reemplaza el login en el DOM (evita pantalla eterna sin hidratar). */
+.amc-splash-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: linear-gradient(
+    165deg,
+    var(--brand-olive) 0%,
+    var(--brand-gold) 35%,
+    var(--surface) 85%
+  );
+  /* Si React no llega a setSplashDone, CSS oculta el splash igual. */
+  animation: amc-splash-css-hide 0.35s ease 2.2s forwards;
+}
+
+.amc-splash-layer.is-done {
+  display: none !important;
+  animation: none;
+}
+
+.amc-app-layer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.amc-debug {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 200;
+  margin: 0;
+  max-width: min(360px, 92vw);
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #9fefc0;
+  font: 12px/1.35 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+
+@keyframes amc-splash-css-hide {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
 /* Splash: wordmark amconnected, letras chocan y se acomodan L→R. */
 .amc-loading {
   --amc-navy: #001d41;
@@ -721,7 +776,8 @@ a.linkish {
 @media (prefers-reduced-motion: reduce) {
   .amc-letter,
   .amc-tagline,
-  .amc-loading-bar span {
+  .amc-loading-bar span,
+  .amc-splash-layer {
     animation: none !important;
   }
 
@@ -734,6 +790,11 @@ a.linkish {
   .amc-loading-bar span {
     width: 100%;
     transform: none;
+  }
+
+  .amc-splash-layer:not(.is-done) {
+    /* Sin motion: ocultar por JS; si no hay JS, al menos no bloquear clicks eternos. */
+    pointer-events: none;
   }
 }
 
