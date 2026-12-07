@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LoadingAmconnected } from "@/components/loading-amconnected";
 import { LoginForm, type Tienda } from "@/components/login-form";
@@ -18,15 +17,15 @@ type Bootstrap = {
   };
 };
 
-const BOOT_TIMEOUT_MS = 15000;
-const MIN_SPLASH_MS = 1400;
+const BOOT_TIMEOUT_MS = 12000;
+const MIN_SPLASH_MS = 1200;
 
 export function HomeClient() {
-  const router = useRouter();
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [list, setList] = useState<Tienda[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState(false);
+  const [goingCaja, setGoingCaja] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setSplashDone(true), MIN_SPLASH_MS);
@@ -36,7 +35,14 @@ export function HomeClient() {
   useEffect(() => {
     let cancelled = false;
     const ac = new AbortController();
-    const timeout = window.setTimeout(() => ac.abort(), BOOT_TIMEOUT_MS);
+
+    // Failsafe: si por cualquier razón no llega boot, soltar error (no splash eterno).
+    const failSafe = window.setTimeout(() => {
+      if (cancelled) return;
+      setError((prev) => prev ?? "La carga tardó demasiado. Recarga la página.");
+    }, BOOT_TIMEOUT_MS);
+
+    const timeoutAbort = window.setTimeout(() => ac.abort(), BOOT_TIMEOUT_MS);
 
     (async () => {
       try {
@@ -44,33 +50,45 @@ export function HomeClient() {
           cache: "no-store",
           signal: ac.signal,
         });
+        if (!res.ok) {
+          throw new Error(`bootstrap ${res.status}`);
+        }
         const data = (await res.json()) as Bootstrap;
         if (cancelled) return;
+
         if (data.signedIn) {
-          router.replace("/caja");
+          // No dejar boot=null (splash infinito). Navegación dura evita bucles raros.
+          setGoingCaja(true);
+          window.location.replace("/caja");
           return;
         }
+
         setBoot(data);
-        setList(data.tiendas ?? []);
+        setList(Array.isArray(data.tiendas) ? data.tiendas : []);
       } catch (err) {
         if (cancelled) return;
         const aborted =
-          err instanceof DOMException && err.name === "AbortError";
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError");
         setError(
           aborted
             ? "La carga tardó demasiado. Revisa la conexión y recarga."
             : "No se pudo cargar. Recarga la página.",
         );
       } finally {
-        window.clearTimeout(timeout);
+        window.clearTimeout(timeoutAbort);
+        window.clearTimeout(failSafe);
       }
     })();
+
     return () => {
       cancelled = true;
-      ac.abort();
-      window.clearTimeout(timeout);
+      // No abortar el fetch aquí: en Strict Mode el cleanup mataba la petición
+      // real y el splash se quedaba armando para siempre.
+      window.clearTimeout(timeoutAbort);
+      window.clearTimeout(failSafe);
     };
-  }, [router]);
+  }, []);
 
   if (error) {
     return (
@@ -87,8 +105,12 @@ export function HomeClient() {
     );
   }
 
-  if (!boot || !splashDone) {
-    return <LoadingAmconnected label="Armando amconnected…" />;
+  if (goingCaja || !boot || !splashDone) {
+    return (
+      <LoadingAmconnected
+        label={goingCaja ? "Entrando a caja…" : "Armando amconnected…"}
+      />
+    );
   }
 
   if (list.length === 0) {
@@ -99,10 +121,14 @@ export function HomeClient() {
         unavailableReason={boot.setup.reason}
         onDone={() => {
           void (async () => {
-            const res = await fetch("/api/bootstrap", { cache: "no-store" });
-            const data = (await res.json()) as Bootstrap;
-            setBoot(data);
-            setList(data.tiendas ?? []);
+            try {
+              const res = await fetch("/api/bootstrap", { cache: "no-store" });
+              const data = (await res.json()) as Bootstrap;
+              setBoot(data);
+              setList(Array.isArray(data.tiendas) ? data.tiendas : []);
+            } catch {
+              setError("No se pudo recargar. Intenta de nuevo.");
+            }
           })();
         }}
       />

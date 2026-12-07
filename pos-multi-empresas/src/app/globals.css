@@ -635,8 +635,9 @@ a.linkish {
   inset: 0;
   display: grid;
   place-items: center;
+  /* Una sola pasada de armado + hold (no infinite: parecía “siempre cargando”). */
   clip-path: inset(0 100% 0 0);
-  animation: amc-reveal-assemble 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: amc-reveal-assemble 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .amc-loading-logo {
@@ -660,7 +661,7 @@ a.linkish {
     rgba(30, 58, 110, 0.18),
     transparent
   );
-  animation: amc-scan 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: amc-scan 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
 }
 
@@ -729,17 +730,13 @@ a.linkish {
     clip-path: inset(0 100% 0 0);
     opacity: 0.55;
   }
-  55% {
-    clip-path: inset(0 0 0 0);
-    opacity: 1;
-  }
-  85% {
+  70% {
     clip-path: inset(0 0 0 0);
     opacity: 1;
   }
   100% {
     clip-path: inset(0 0 0 0);
-    opacity: 0.85;
+    opacity: 1;
   }
 }
 
@@ -748,15 +745,11 @@ a.linkish {
     left: -30%;
     opacity: 0;
   }
-  15% {
+  20% {
     opacity: 1;
   }
-  70% {
-    left: 78%;
-    opacity: 0.85;
-  }
   100% {
-    left: 110%;
+    left: 105%;
     opacity: 0;
   }
 }

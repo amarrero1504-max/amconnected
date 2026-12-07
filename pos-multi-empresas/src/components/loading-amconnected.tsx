@@ -22,6 +22,10 @@ export function LoadingAmconnected({
             width={420}
             height={180}
             decoding="async"
+            onError={(e) => {
+              // Si el PNG no carga, no dejar la pantalla en blanco.
+              e.currentTarget.style.display = "none";
+            }}
           />
         </div>
         <div className="amc-loading-scan" aria-hidden />
