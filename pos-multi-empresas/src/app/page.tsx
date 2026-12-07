@@ -5,16 +5,50 @@ import {
   listEmpresasDemo,
 } from "@/app/actions/auth";
 import { HomeClient } from "@/components/home-client";
+import { ensureSchema } from "@/lib/db";
 import { getSession } from "@/lib/session";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
-  const session = await getSession();
+  try {
+    await ensureSchema();
+  } catch {
+    // La UI de setup/login puede seguir; ensureSchema se reintenta en acciones.
+  }
+
+  let session = null;
+  try {
+    session = await getSession();
+  } catch {
+    session = null;
+  }
   if (session) redirect("/caja");
-  const [empresas, demoHints, setup] = await Promise.all([
-    listEmpresasDemo(),
-    getLocalDemoHints(),
-    getSetupStatus(),
-  ]);
+
+  let empresas: { slug: string; nombre: string }[] = [];
+  let demoHints: { norte?: string; sur?: string } | null = null;
+  let setup: {
+    needsSecret: boolean;
+    available: boolean;
+    reason?: string;
+  } = {
+    needsSecret: true,
+    available: false,
+    reason: "No se pudo comprobar el estado de setup. Recarga en unos segundos.",
+  };
+
+  try {
+    const result = await Promise.all([
+      listEmpresasDemo(),
+      getLocalDemoHints(),
+      getSetupStatus(),
+    ]);
+    empresas = result[0];
+    demoHints = result[1];
+    setup = result[2];
+  } catch {
+    // Mantener fallbacks de arriba.
+  }
 
   return (
     <main className="shell">

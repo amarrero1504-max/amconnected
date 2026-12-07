@@ -36,7 +36,7 @@ export async function sql<T = Record<string, unknown>>(
 async function startLocal(): Promise<PGlite> {
   const db = new PGlite();
   const files = (await readdir("migrations").catch(() => []))
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && !f.includes("rls"))
     .sort();
   for (const file of files) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
@@ -146,17 +146,6 @@ export async function ensureSchema(): Promise<void> {
   pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
   const client = await pool.connect();
   try {
-    const tables = await client.query<{ exists: boolean }>(
-      `select exists (
-         select 1 from information_schema.tables
-         where table_schema = 'public' and table_name = 'empresas'
-       ) as exists`,
-    );
-    if (tables.rows[0]?.exists) {
-      schemaReady = true;
-      return;
-    }
-
     try {
       await client.query("create extension if not exists pgcrypto");
     } catch {
@@ -167,8 +156,11 @@ export async function ensureSchema(): Promise<void> {
       "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
     );
     const done = new Set(
-      (await client.query<{ name: string }>("select name from schema_migrations"))
-        .rows.map((r) => r.name),
+      (
+        await client.query<{ name: string }>(
+          "select name from schema_migrations",
+        )
+      ).rows.map((r) => r.name),
     );
     const files = (await readdir("migrations").catch(() => []))
       .filter((f) => f.endsWith(".sql"))

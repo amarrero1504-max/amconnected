@@ -21,10 +21,16 @@ const MAX_PIN = 8;
 
 async function requestSource(): Promise<string> {
   const h = await headers();
-  const fwd = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  // No confiar en el primer X-Forwarded-For (el cliente puede falsificarlo).
+  // Preferir cabeceras del edge; si hay lista, usar el último hop.
   const real = h.get("x-real-ip")?.trim();
-  const ua = h.get("user-agent")?.slice(0, 80) ?? "";
-  return fwd || real || `ua:${ua}` || "unknown";
+  const fwd = h.get("x-forwarded-for");
+  const lastFwd = fwd
+    ?.split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .at(-1);
+  return real || lastFwd || "edge";
 }
 
 export async function loginAction(

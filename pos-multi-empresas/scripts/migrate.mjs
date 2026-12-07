@@ -45,23 +45,8 @@ try {
       throw error;
     }
   }
-  // RLS de refuerzo (docs/rls-postgres.sql). El dueño de tabla sigue
-  // pudiendo operar el login/setup; el DAL filtra por empresa_id.
-  const rlsName = "docs/rls-postgres.sql";
-  if (!done.has(rlsName)) {
-    await client.query("begin");
-    try {
-      await client.query(await readFile("docs/rls-postgres.sql", "utf8"));
-      await client.query("insert into schema_migrations (name) values ($1)", [
-        rlsName,
-      ]);
-      await client.query("commit");
-      console.log(`migrate: applied ${rlsName}`);
-    } catch (error) {
-      await client.query("rollback");
-      console.warn("migrate: RLS no aplicado:", error?.message ?? error);
-    }
-  }
+  // No se aplica docs/rls-postgres.sql automáticamente: requiere
+  // set_config('app.empresa_id') en cada request. El DAL aísla por empresa_id.
   // No se siembran PIN ni empresas aquí: eso se hace en la UI de setup
   // con PIN generados al momento (nunca van en el código).
 } finally {
