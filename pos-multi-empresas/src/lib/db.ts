@@ -21,7 +21,12 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    pool ??= new pg.Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      connectionTimeoutMillis: 3000,
+      idleTimeoutMillis: 10_000,
+    });
     return (await pool.query(text, params)).rows as T[];
   }
 
@@ -46,7 +51,12 @@ async function startLocal(): Promise<PGlite> {
 
 export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Promise<T> {
   if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    pool ??= new pg.Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      connectionTimeoutMillis: 3000,
+      idleTimeoutMillis: 10_000,
+    });
     const client = await pool.connect();
     try {
       await client.query("begin");
@@ -81,13 +91,21 @@ export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Pr
   }
 }
 
-/** Solo PGlite local con ALLOW_DEMO_SEED=1. PIN aleatorios en memoria del proceso. */
+function demoSeedEnabled(): boolean {
+  if (databaseUrl !== "") return false;
+  // Sin Postgres: siempre sembrar demo (publicado o local).
+  // ALLOW_DEMO_SEED=0 lo apaga a propósito.
+  const flag = process.env.ALLOW_DEMO_SEED?.trim();
+  if (flag === "0") return false;
+  return true;
+}
+
+/** Demo en PGlite (sin DATABASE_URL). PIN aleatorios en memoria del proceso. */
 export async function ensureDemoSeed(): Promise<void> {
   if (seeded) return;
   seeded = true;
 
-  if (databaseUrl !== "") return;
-  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return;
+  if (!demoSeedEnabled()) return;
 
   const existing = await sql<{ c: number }>(
     "select count(*)::int as c from empresas",
@@ -140,8 +158,7 @@ export async function ensureDemoSeed(): Promise<void> {
 }
 
 export function readDemoPins(): { norte: string; sur: string } | null {
-  if (databaseUrl !== "") return null;
-  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return null;
+  if (!demoSeedEnabled()) return null;
   return localDemoPins;
 }
 
@@ -158,9 +175,19 @@ export async function ensureSchema(): Promise<void> {
     return;
   }
 
-  pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  pool ??= new pg.Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    connectionTimeoutMillis: 3000,
+    idleTimeoutMillis: 10_000,
+  });
   const client = await pool.connect();
   try {
+    try {
+      await client.query("set statement_timeout = 4000");
+    } catch {
+      // poolers pueden ignorarlo
+    }
     try {
       await client.query("create extension if not exists pgcrypto");
     } catch {
