@@ -22,8 +22,8 @@ export default async function HomePage() {
         </p>
         {empresas.length === 0 ? (
           <p className="muted">
-            No hay empresas cargadas. En producción se usan datos de la base;
-            en local arranca con ALLOW_DEMO_SEED=1.
+            Todavía no hay empresas. Tras el próximo despliegue se cargan las de
+            prueba automáticamente.
           </p>
         ) : (
           <LoginForm empresas={empresas} demoHints={demoHints} />

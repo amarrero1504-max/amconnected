@@ -1,9 +1,9 @@
 import "server-only";
 
 import { readdir, readFile } from "node:fs/promises";
-import { randomInt } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { DEMO_CREDENTIALS } from "./demo-credentials";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
@@ -80,15 +80,20 @@ export async function withTransaction<T>(fn: (query: QueryFn) => Promise<T>): Pr
   }
 }
 
-/**
- * Seed solo en local y solo si ALLOW_DEMO_SEED=1.
- * Los PIN se generan al azar (no van en el código ni en la UI).
- * Quedan en process.env.__POS_DEMO_PINS solo en memoria del proceso.
- */
+/** Seed local (PGlite) o cuando la nube aún no tiene filas y se pide demo. */
 export async function ensureDemoSeed(): Promise<void> {
-  if (databaseUrl !== "" || seeded) return;
-  if (process.env.NODE_ENV === "production") return;
-  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return;
+  if (seeded) return;
+
+  if (databaseUrl !== "") {
+    // En Postgres publicado el seed lo hace migrate.mjs al desplegar.
+    seeded = true;
+    return;
+  }
+
+  if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") {
+    seeded = true;
+    return;
+  }
 
   seeded = true;
 
@@ -98,10 +103,8 @@ export async function ensureDemoSeed(): Promise<void> {
   if ((existing[0]?.c ?? 0) > 0) return;
 
   const { hashPin } = await import("./pin");
-  const pinNorte = String(randomInt(100000, 999999));
-  const pinSur = String(randomInt(100000, 999999));
-  const hashNorte = await hashPin(pinNorte);
-  const hashSur = await hashPin(pinSur);
+  const pinNorte = await hashPin(DEMO_CREDENTIALS.norte.pin);
+  const pinSur = await hashPin(DEMO_CREDENTIALS.sur.pin);
 
   await sql(
     `insert into empresas (id, slug, nombre) values
@@ -119,7 +122,7 @@ export async function ensureDemoSeed(): Promise<void> {
     `insert into usuarios (id, empresa_id, sucursal_id, nombre, pin_hash, rol) values
       ('a1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', $1, 'cajero'),
       ('b2222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Luis', $2, 'cajero')`,
-    [hashNorte, hashSur],
+    [pinNorte, pinSur],
   );
 
   await sql(
@@ -129,21 +132,14 @@ export async function ensureDemoSeed(): Promise<void> {
       ('22222222-2222-2222-2222-222222222222', '750001', 'Coca-Cola 600ml', 2000, 12),
       ('22222222-2222-2222-2222-222222222222', '750003', 'Agua 1L', 1200, 30)`,
   );
-
-  process.env.__POS_DEMO_PINS = JSON.stringify({
-    norte: pinNorte,
-    sur: pinSur,
-  });
 }
 
+/** Pistas de login solo en local; en la app publicada no se muestran. */
 export function readDemoPins(): { norte: string; sur: string } | null {
-  if (process.env.NODE_ENV === "production") return null;
+  if (databaseUrl !== "") return null;
   if (process.env.ALLOW_DEMO_SEED?.trim() !== "1") return null;
-  const raw = process.env.__POS_DEMO_PINS;
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as { norte: string; sur: string };
-  } catch {
-    return null;
-  }
+  return {
+    norte: DEMO_CREDENTIALS.norte.pin,
+    sur: DEMO_CREDENTIALS.sur.pin,
+  };
 }

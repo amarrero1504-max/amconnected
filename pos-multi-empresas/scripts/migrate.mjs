@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
+import { seedDemoIfEmpty } from "./seed-demo.mjs";
 
 const url = process.env.DATABASE_URL?.trim() ?? "";
 const files = (await readdir("migrations").catch(() => []))
@@ -39,6 +40,8 @@ try {
       throw error;
     }
   }
+
+  await seedDemoIfEmpty(client);
 } finally {
   await client.end();
 }

@@ -1,34 +1,27 @@
 # POS multi-empresas
 
-Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, stock y ventas van con `empresa_id`. **pos3b / Las 3B no se toca**.
+Punto de venta **multi-tenant**. Cada empresa es un silo: catálogo, usuarios, stock y ventas van con `empresa_id`.
 
-> **Nota:** Mientras no exista un repo GitHub dedicado, este código vive en la carpeta `pos-multi-empresas/` de amconnected. **No forma parte de Vigía**.
+## Prueba rápida
 
-## Aislamiento
+Tras el despliegue, si la base está vacía, migrate carga dos empresas de prueba
+(Abarrotes Norte y Mini Market Sur). Los PIN de prueba te los pasa el agente
+en el chat; **no** se muestran en la UI publicada.
 
-1. **Modelo**: toda tabla de negocio tiene `empresa_id`.
-2. **Sesión**: cookie cifrada con `SESSION_PASSWORD` (≥32 caracteres) en producción.
-3. **Data Access Layer**: cada consulta exige la empresa de la sesión y revalida el usuario.
-4. **RLS opcional**: `docs/rls-postgres.sql`.
+Mismo código `750001` con precio/stock distintos en cada una. Las ventas no se cruzan.
 
 ## Secretos
 
-- `SESSION_PASSWORD` — obligatorio con `DATABASE_URL` (publicación).
-- `ALLOW_DEMO_SEED=1` — solo desarrollo local; genera PIN aleatorios en memoria (no van en el código).
+- `SESSION_PASSWORD` — ≥32 caracteres (obligatorio con `DATABASE_URL`)
 
-## Desarrollo
+## Desarrollo local
 
 ```bash
 npm install
 npm test
-npm run dev
+npm run dev   # ALLOW_DEMO_SEED=1
 ```
 
-Abre [http://localhost:3000](http://localhost:3000). Con `ALLOW_DEMO_SEED=1` la pantalla local muestra los PIN generados en esa corrida.
+## Próximo
 
-## Stack
-
-- Next.js 16 (App Router)
-- Postgres / PGlite
-- Sesión cifrada (`iron-session`)
-- Server Actions para login y cobro
+Paquetes y suscripciones para vender el POS a otras empresas.
