@@ -1,8 +1,10 @@
 "use client";
 
+const WORD = "amconnected";
+
 /**
- * Pantalla de carga con el logotipo amconnected “armándose”.
- * Simula progreso mientras bootstrap (u otra espera) corre.
+ * Splash: solo el wordmark amconnected.
+ * Letras entran de izquierda a derecha, chocan y se acomodan.
  */
 export function LoadingAmconnected({
   label = "Conectando…",
@@ -10,31 +12,26 @@ export function LoadingAmconnected({
   label?: string;
 }) {
   return (
-    <div className="amc-loading" role="status" aria-live="polite" aria-busy="true">
-      <div className="amc-loading-stage">
-        <div className="amc-loading-glow" aria-hidden />
-        <div className="amc-loading-reveal">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="amc-loading-logo"
-            src="/amconnected-logo.png"
-            alt="amconnected"
-            width={420}
-            height={180}
-            decoding="async"
-            onError={(e) => {
-              // Si el PNG no carga, no dejar la pantalla en blanco.
-              e.currentTarget.style.display = "none";
-            }}
-          />
-        </div>
-        <div className="amc-loading-scan" aria-hidden />
-        <div className="amc-loading-nodes" aria-hidden>
-          <span />
-          <span />
-          <span />
-        </div>
+    <div
+      className="amc-loading"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div className="amc-wordmark" aria-label="amconnected">
+        {WORD.split("").map((letter, i) => (
+          <span
+            key={`${letter}-${i}`}
+            className={`amc-letter${i < 2 ? " amc-letter-am" : " amc-letter-rest"}`}
+            style={{ animationDelay: `${i * 0.09}s` }}
+          >
+            {letter}
+          </span>
+        ))}
       </div>
+      <p className="amc-tagline" aria-hidden>
+        CONNECTIVITY SOLUTIONS
+      </p>
       <div className="amc-loading-bar" aria-hidden>
         <span />
       </div>
