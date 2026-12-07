@@ -8,15 +8,26 @@ type Demo = {
   sur: { empresa: string; cajero: string; pin: string };
 };
 
-export function SetupTest({ onDone }: { onDone: () => void }) {
+export function SetupTest({
+  onDone,
+  needsSecret,
+  available,
+  unavailableReason,
+}: {
+  onDone: () => void;
+  needsSecret: boolean;
+  available: boolean;
+  unavailableReason?: string;
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState<Demo | null>(null);
+  const [setupSecret, setSetupSecret] = useState("");
 
   function run() {
     setError(null);
     startTransition(async () => {
-      const result = await setupTestEmpresasAction();
+      const result = await setupTestEmpresasAction(setupSecret);
       if (!result.ok) {
         setError(result.error ?? "Error");
         return;
@@ -28,7 +39,9 @@ export function SetupTest({ onDone }: { onDone: () => void }) {
   if (demo) {
     return (
       <div className="login-form">
-        <p className="flash">Prueba lista. Guarda estos PIN; solo se muestran ahora.</p>
+        <p className="flash">
+          Prueba lista. Guarda estos PIN; solo se muestran ahora.
+        </p>
         <p>
           <strong>{demo.norte.empresa}</strong> — {demo.norte.cajero} · PIN{" "}
           <code>{demo.norte.pin}</code>
@@ -48,14 +61,41 @@ export function SetupTest({ onDone }: { onDone: () => void }) {
     );
   }
 
+  if (!available) {
+    return (
+      <div className="login-form">
+        <p className="muted">{unavailableReason}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="login-form">
       <p className="muted">
         La base está vacía. Crea dos empresas de prueba con PIN nuevos (no van
-        guardados en el código).
+        en el código).
       </p>
+      {needsSecret ? (
+        <label className="field">
+          <span>Clave de setup</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={setupSecret}
+            onChange={(e) => setSetupSecret(e.target.value)}
+            placeholder="SETUP_SECRET de la app"
+            required
+            minLength={16}
+          />
+        </label>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
-      <button type="button" className="primary" disabled={pending} onClick={run}>
+      <button
+        type="button"
+        className="primary"
+        disabled={pending || (needsSecret && setupSecret.trim().length < 16)}
+        onClick={run}
+      >
         {pending ? "Creando…" : "Preparar prueba"}
       </button>
     </div>
