@@ -21,7 +21,7 @@ export function setupAvailable(): { ok: true } | { ok: false; reason: string } {
   };
 }
 
-export function assertSetupAuthorized(provided: string): void {
+export async function assertSetupAuthorized(provided: string): Promise<void> {
   const availability = setupAvailable();
   if (!availability.ok) {
     throw new Error(availability.reason);

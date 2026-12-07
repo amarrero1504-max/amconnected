@@ -151,7 +151,7 @@ export async function setupTestEmpresasAction(
   setupSecret: string,
 ): Promise<SetupState> {
   try {
-    assertSetupAuthorized(setupSecret);
+    await assertSetupAuthorized(setupSecret);
     const demo = await createDemoEmpresas();
     return { ok: true, demo };
   } catch (error) {
