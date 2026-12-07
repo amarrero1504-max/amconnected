@@ -1,16 +1,34 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 const WORD = "amconnected";
+/** Delays (i*90ms) + animación 620ms ≈ 1.5s; margen para el tagline. */
+export const AMC_SPLASH_MS = 1700;
 
 /**
- * Splash: solo el wordmark amconnected.
- * Letras entran de izquierda a derecha, chocan y se acomodan.
+ * Wordmark amconnected: letras chocan L→R y avisan al terminar.
  */
 export function LoadingAmconnected({
   label = "Conectando…",
+  onFinished,
 }: {
   label?: string;
+  onFinished?: () => void;
 }) {
+  const doneRef = useRef(onFinished);
+  doneRef.current = onFinished;
+  const fired = useRef(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (fired.current) return;
+      fired.current = true;
+      doneRef.current?.();
+    }, AMC_SPLASH_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+
   return (
     <div
       className="amc-loading"

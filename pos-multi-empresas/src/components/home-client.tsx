@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LoadingAmconnected } from "@/components/loading-amconnected";
+import {
+  AMC_SPLASH_MS,
+  LoadingAmconnected,
+} from "@/components/loading-amconnected";
 import { LoginForm, type Tienda } from "@/components/login-form";
 import { SetupTest } from "@/components/setup-test";
 
@@ -17,62 +20,53 @@ type Bootstrap = {
   };
 };
 
-/** Tiempo para que las 11 letras choquen y se acomoden (delay + animación). */
-const SPLASH_MS = 1600;
-
 export function HomeClient() {
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [list, setList] = useState<Tienda[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [splashDone, setSplashDone] = useState(false);
 
-  // El splash SIEMPRE termina por tiempo (no depende del fetch).
+  // Failsafe absoluto: aunque falle onFinished, salir del splash.
   useEffect(() => {
-    const t = window.setTimeout(() => setSplashDone(true), SPLASH_MS);
+    const t = window.setTimeout(() => setSplashDone(true), AMC_SPLASH_MS + 400);
     return () => window.clearTimeout(t);
   }, []);
 
-  // Bootstrap en paralelo; no abortar ni descartar en Strict Mode.
   useEffect(() => {
     const failSafe = window.setTimeout(() => {
       setError(
         (prev) => prev ?? "La carga tardó demasiado. Recarga la página.",
       );
-    }, 10000);
+    }, 12000);
 
     void (async () => {
       try {
         const res = await fetch("/api/bootstrap", { cache: "no-store" });
         if (!res.ok) throw new Error(`bootstrap ${res.status}`);
         const data = (await res.json()) as Bootstrap;
-
         window.clearTimeout(failSafe);
 
-        if (data.signedIn) {
-          window.location.replace("/caja");
-          return;
-        }
-
-        setBoot(data);
+        // Nunca redirigir a /caja desde el splash: una sesión rota
+        // (home→caja→/) deja “Armando amconnected…” para siempre.
+        // Tras el splash siempre vamos al login.
+        setBoot({ ...data, signedIn: false });
         setList(Array.isArray(data.tiendas) ? data.tiendas : []);
-      } catch (err) {
+      } catch {
         window.clearTimeout(failSafe);
-        const aborted =
-          (err instanceof DOMException && err.name === "AbortError") ||
-          (err instanceof Error && err.name === "AbortError");
-        if (aborted) return;
         setError("No se pudo cargar. Recarga la página.");
       }
     })();
 
-    return () => {
-      window.clearTimeout(failSafe);
-    };
+    return () => window.clearTimeout(failSafe);
   }, []);
 
-  // 1) Primero el wordmark; cuando acaba el tiempo, salimos sí o sí.
   if (!splashDone) {
-    return <LoadingAmconnected label="Armando amconnected…" />;
+    return (
+      <LoadingAmconnected
+        label="Armando amconnected…"
+        onFinished={() => setSplashDone(true)}
+      />
+    );
   }
 
   if (error) {
@@ -90,7 +84,6 @@ export function HomeClient() {
     );
   }
 
-  // 2) Splash ya terminó: mostrar login (o setup) aunque el fetch aún llegue.
   if (!boot) {
     return (
       <div className="login-card">
@@ -113,7 +106,7 @@ export function HomeClient() {
             try {
               const res = await fetch("/api/bootstrap", { cache: "no-store" });
               const data = (await res.json()) as Bootstrap;
-              setBoot(data);
+              setBoot({ ...data, signedIn: false });
               setList(Array.isArray(data.tiendas) ? data.tiendas : []);
             } catch {
               setError("No se pudo recargar. Intenta de nuevo.");
