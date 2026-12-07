@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
 import { hashPin } from "./pin";
 
@@ -11,10 +11,10 @@ export type CreatedDemo = {
 
 /** Crea dos empresas de prueba con PIN aleatorios. Solo si la base está vacía. */
 export async function createDemoEmpresas(): Promise<CreatedDemo> {
-  const existing = await sql<{ c: number }>(
-    "select count(*)::int as c from empresas",
+  const existing = await sql<{ c: string | number }>(
+    "select count(*)::text as c from empresas",
   );
-  if ((existing[0]?.c ?? 0) > 0) {
+  if (Number(existing[0]?.c ?? 0) > 0) {
     throw new Error("Ya hay empresas. El setup de prueba solo corre una vez.");
   }
 
@@ -23,29 +23,48 @@ export async function createDemoEmpresas(): Promise<CreatedDemo> {
   const hashNorte = await hashPin(pinNorte);
   const hashSur = await hashPin(pinSur);
 
+  const empresaNorte = randomUUID();
+  const empresaSur = randomUUID();
+  const sucursalNorte = randomUUID();
+  const sucursalSur = randomUUID();
+  const usuarioNorte = randomUUID();
+  const usuarioSur = randomUUID();
+
   await withTransaction(async (query) => {
     await query(
       `insert into empresas (id, slug, nombre) values
-        ('11111111-1111-1111-1111-111111111111', 'norte', 'Abarrotes Norte'),
-        ('22222222-2222-2222-2222-222222222222', 'sur', 'Mini Market Sur')`,
+        ($1::uuid, 'norte', 'Abarrotes Norte'),
+        ($2::uuid, 'sur', 'Mini Market Sur')`,
+      [empresaNorte, empresaSur],
     );
     await query(
       `insert into sucursales (id, empresa_id, codigo, nombre) values
-        ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'N1', 'Norte Centro'),
-        ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '22222222-2222-2222-2222-222222222222', 'S1', 'Sur Plaza')`,
+        ($1::uuid, $2::uuid, 'N1', 'Norte Centro'),
+        ($3::uuid, $4::uuid, 'S1', 'Sur Plaza')`,
+      [sucursalNorte, empresaNorte, sucursalSur, empresaSur],
     );
     await query(
       `insert into usuarios (id, empresa_id, sucursal_id, nombre, pin_hash, rol) values
-        ('a1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ana', $1, 'cajero'),
-        ('b2222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Luis', $2, 'cajero')`,
-      [hashNorte, hashSur],
+        ($1::uuid, $2::uuid, $3::uuid, 'Ana', $4, 'cajero'),
+        ($5::uuid, $6::uuid, $7::uuid, 'Luis', $8, 'cajero')`,
+      [
+        usuarioNorte,
+        empresaNorte,
+        sucursalNorte,
+        hashNorte,
+        usuarioSur,
+        empresaSur,
+        sucursalSur,
+        hashSur,
+      ],
     );
     await query(
       `insert into productos (empresa_id, codigo, nombre, precio_centavos, stock) values
-        ('11111111-1111-1111-1111-111111111111', '750001', 'Coca-Cola 600ml', 1800, 40),
-        ('11111111-1111-1111-1111-111111111111', '750002', 'Sabritas Original', 2200, 25),
-        ('22222222-2222-2222-2222-222222222222', '750001', 'Coca-Cola 600ml', 2000, 12),
-        ('22222222-2222-2222-2222-222222222222', '750003', 'Agua 1L', 1200, 30)`,
+        ($1::uuid, '750001', 'Coca-Cola 600ml', 1800, 40),
+        ($1::uuid, '750002', 'Sabritas Original', 2200, 25),
+        ($2::uuid, '750001', 'Coca-Cola 600ml', 2000, 12),
+        ($2::uuid, '750003', 'Agua 1L', 1200, 30)`,
+      [empresaNorte, empresaSur],
     );
   });
 

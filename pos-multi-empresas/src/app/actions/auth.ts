@@ -115,18 +115,27 @@ export async function logoutAction(): Promise<void> {
 }
 
 export async function listEmpresasDemo() {
-  await ensureDemoSeed();
-  return sql<{ slug: string; nombre: string }>(
-    `select slug, nombre from empresas where activa = true order by nombre`,
-  );
+  try {
+    await ensureDemoSeed();
+    return await sql<{ slug: string; nombre: string }>(
+      `select slug, nombre from empresas where activa = true order by nombre`,
+    );
+  } catch {
+    // Evita tumbar la página si la DB aún redeploya o falta tabla.
+    return [];
+  }
 }
 
 export async function getLocalDemoHints(): Promise<{
   norte?: string;
   sur?: string;
 } | null> {
-  await ensureDemoSeed();
-  return readDemoPins();
+  try {
+    await ensureDemoSeed();
+    return await readDemoPins();
+  } catch {
+    return null;
+  }
 }
 
 export async function getSetupStatus(): Promise<{

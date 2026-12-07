@@ -34,9 +34,14 @@ export async function assertSetupAuthorized(provided: string): Promise<void> {
 
   const expected = readSetupSecret();
   const got = provided.trim();
+  if (got.length < 16) {
+    throw new Error("La clave de setup debe tener al menos 16 caracteres.");
+  }
   const a = Buffer.from(got);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    throw new Error("Clave de setup incorrecta.");
+    throw new Error(
+      "Clave de setup incorrecta. Debe ser exactamente la misma que SETUP_SECRET en Secrets de la app.",
+    );
   }
 }

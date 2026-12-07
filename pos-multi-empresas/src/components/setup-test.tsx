@@ -27,12 +27,18 @@ export function SetupTest({
   function run() {
     setError(null);
     startTransition(async () => {
-      const result = await setupTestEmpresasAction(setupSecret);
-      if (!result.ok) {
-        setError(result.error ?? "Error");
-        return;
+      try {
+        const result = await setupTestEmpresasAction(setupSecret);
+        if (!result.ok) {
+          setError(result.error ?? "Error");
+          return;
+        }
+        setDemo(result.demo);
+      } catch {
+        setError(
+          "Error del servidor al preparar la prueba. Espera unos segundos y reintenta (a veces ocurre durante un redeploy).",
+        );
       }
-      setDemo(result.demo);
     });
   }
 

@@ -17,6 +17,12 @@ await client.connect();
 try {
   await client.query("set lock_timeout = '60s'");
   await client.query("select pg_advisory_lock(7272741)");
+  // Defaults de UUID en 001_init.sql (no aplica en PGlite local).
+  try {
+    await client.query("create extension if not exists pgcrypto");
+  } catch {
+    console.warn("migrate: pgcrypto no disponible; se usan UUID explícitos en setup");
+  }
   await client.query(
     "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
   );
