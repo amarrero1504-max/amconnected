@@ -9,6 +9,7 @@ import {
   recordLoginFailure,
 } from "@/lib/rate-limit";
 import { clearSession, loginAttemptKey, setSession } from "@/lib/session";
+import { createDemoEmpresas, type CreatedDemo } from "@/lib/setup-demo";
 
 export type LoginState = { error?: string };
 
@@ -28,13 +29,14 @@ export async function loginAction(
     return { error: "Elige empresa y escribe tu PIN." };
   }
   if (!/^\d+$/.test(pin) || pin.length < MIN_PIN || pin.length > MAX_PIN) {
-    return { error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.` };
+    return {
+      error: `El PIN debe ser numérico de ${MIN_PIN} a ${MAX_PIN} dígitos.`,
+    };
   }
 
-  // Tope por empresa (no por PIN) para frenar fuerza bruta entre cajeros.
   const attemptKey = loginAttemptKey(empresaSlug, "login");
   try {
-    assertLoginAllowed(attemptKey);
+    await assertLoginAllowed(attemptKey);
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Demasiados intentos.",
@@ -47,11 +49,16 @@ export async function loginAction(
   );
   const empresa = empresas[0];
   if (!empresa) {
-    recordLoginFailure(attemptKey);
+    try {
+      await recordLoginFailure(attemptKey);
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Demasiados intentos.",
+      };
+    }
     return { error: "Empresa no encontrada." };
   }
 
-  // Solo usuarios de ESA empresa. El PIN de otra cadena no entra aquí.
   const usuarios = await sql<{
     id: string;
     nombre: string;
@@ -76,11 +83,17 @@ export async function loginAction(
   }
 
   if (!matched) {
-    recordLoginFailure(attemptKey);
+    try {
+      await recordLoginFailure(attemptKey);
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Demasiados intentos.",
+      };
+    }
     return { error: "PIN incorrecto para esta empresa." };
   }
 
-  clearLoginFailures(attemptKey);
+  await clearLoginFailures(attemptKey);
 
   await setSession({
     empresaId: empresa.id,
@@ -107,11 +120,26 @@ export async function listEmpresasDemo() {
   );
 }
 
-/** Solo local con ALLOW_DEMO_SEED=1; nunca en producción publicada. */
 export async function getLocalDemoHints(): Promise<{
   norte?: string;
   sur?: string;
 } | null> {
   await ensureDemoSeed();
   return readDemoPins();
+}
+
+export type SetupState =
+  | { ok: false; error?: string }
+  | { ok: true; demo: CreatedDemo };
+
+export async function setupTestEmpresasAction(): Promise<SetupState> {
+  try {
+    const demo = await createDemoEmpresas();
+    return { ok: true, demo };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "No se pudo crear la prueba",
+    };
+  }
 }

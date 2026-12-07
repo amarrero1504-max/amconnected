@@ -1,6 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
-import { seedDemoIfEmpty } from "./seed-demo.mjs";
 
 const url = process.env.DATABASE_URL?.trim() ?? "";
 const files = (await readdir("migrations").catch(() => []))
@@ -40,8 +39,8 @@ try {
       throw error;
     }
   }
-
-  await seedDemoIfEmpty(client);
+  // No se siembran PIN ni empresas aquí: eso se hace en la UI de setup
+  // con PIN generados al momento (nunca van en el código).
 } finally {
   await client.end();
 }

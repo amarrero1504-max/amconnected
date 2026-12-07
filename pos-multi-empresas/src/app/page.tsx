@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getLocalDemoHints, listEmpresasDemo } from "@/app/actions/auth";
-import { LoginForm } from "@/components/login-form";
+import { HomeClient } from "@/components/home-client";
 import { getSession } from "@/lib/session";
 
 export default async function HomePage() {
@@ -20,14 +20,7 @@ export default async function HomePage() {
           Entras a una cadena. Ves solo su catálogo, su caja y sus ventas. La
           otra empresa no existe para esa sesión.
         </p>
-        {empresas.length === 0 ? (
-          <p className="muted">
-            Todavía no hay empresas. Tras el próximo despliegue se cargan las de
-            prueba automáticamente.
-          </p>
-        ) : (
-          <LoginForm empresas={empresas} demoHints={demoHints} />
-        )}
+        <HomeClient empresas={empresas} demoHints={demoHints} />
       </div>
     </main>
   );

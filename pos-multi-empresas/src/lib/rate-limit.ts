@@ -1,50 +1,69 @@
 import "server-only";
 
-type Bucket = { fails: number; blockedUntil: number; windowStart: number };
+import { sql } from "./db";
 
-const buckets = new Map<string, Bucket>();
 const MAX_FAILS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const BLOCK_MS = 5 * 60 * 1000;
 
-function prune(now: number) {
-  if (buckets.size < 500) return;
-  for (const [key, bucket] of buckets) {
-    if (bucket.blockedUntil < now && now - bucket.windowStart > WINDOW_MS) {
-      buckets.delete(key);
+/**
+ * Comprueba y, si hace falta, registra el intento en una sola lectura/escritura.
+ * Usa la tabla login_attempts para compartir el tope entre instancias.
+ */
+export async function assertLoginAllowed(key: string): Promise<void> {
+  const rows = await sql<{
+    fails: number;
+    window_start: string;
+    blocked_until: string | null;
+  }>(
+    `select fails, window_start::text, blocked_until::text
+     from login_attempts where attempt_key = $1`,
+    [key],
+  );
+  const row = rows[0];
+  if (!row) return;
+
+  const now = Date.now();
+  if (row.blocked_until) {
+    const until = Date.parse(row.blocked_until);
+    if (!Number.isNaN(until) && until > now) {
+      const mins = Math.ceil((until - now) / 60000);
+      throw new Error(`Demasiados intentos. Espera ${mins} min.`);
     }
   }
 }
 
-export function assertLoginAllowed(key: string): void {
-  const now = Date.now();
-  prune(now);
-  const bucket = buckets.get(key);
-  if (bucket && bucket.blockedUntil > now) {
-    const mins = Math.ceil((bucket.blockedUntil - now) / 60000);
-    throw new Error(`Demasiados intentos. Espera ${mins} min.`);
-  }
+export async function recordLoginFailure(key: string): Promise<void> {
+  const now = new Date();
+  const windowStart = new Date(now.getTime() - WINDOW_MS);
+
+  await sql(
+    `insert into login_attempts (attempt_key, fails, window_start, blocked_until)
+     values ($1, 1, $2::timestamptz, null)
+     on conflict (attempt_key) do update set
+       fails = case
+         when login_attempts.window_start < $3::timestamptz then 1
+         else login_attempts.fails + 1
+       end,
+       window_start = case
+         when login_attempts.window_start < $3::timestamptz then $2::timestamptz
+         else login_attempts.window_start
+       end,
+       blocked_until = case
+         when login_attempts.window_start < $3::timestamptz then null
+         when login_attempts.fails + 1 >= $4 then $5::timestamptz
+         else login_attempts.blocked_until
+       end`,
+    [
+      key,
+      now.toISOString(),
+      windowStart.toISOString(),
+      MAX_FAILS,
+      new Date(now.getTime() + BLOCK_MS).toISOString(),
+    ],
+  );
 }
 
-export function recordLoginFailure(key: string): void {
-  const now = Date.now();
-  let bucket = buckets.get(key);
-  if (!bucket || now - bucket.windowStart > WINDOW_MS) {
-    bucket = { fails: 0, blockedUntil: 0, windowStart: now };
-  }
-  if (bucket.blockedUntil > now) {
-    buckets.set(key, bucket);
-    return;
-  }
-  bucket.fails += 1;
-  if (bucket.fails >= MAX_FAILS) {
-    bucket.blockedUntil = now + BLOCK_MS;
-    bucket.fails = 0;
-    bucket.windowStart = now;
-  }
-  buckets.set(key, bucket);
-}
-
-export function clearLoginFailures(key: string): void {
-  buckets.delete(key);
+export async function clearLoginFailures(key: string): Promise<void> {
+  await sql(`delete from login_attempts where attempt_key = $1`, [key]);
 }
