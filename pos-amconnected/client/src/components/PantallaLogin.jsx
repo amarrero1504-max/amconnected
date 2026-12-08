@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import BrandLogo from './BrandLogo.jsx';
 import InputPin from './InputPin.jsx';
 import SelectorTemaInterfaz from './SelectorTemaInterfaz.jsx';
@@ -53,6 +53,54 @@ export default function PantallaLogin({
 }) {
   const [pedirAdminDesbloqueo, setPedirAdminDesbloqueo] = useState(false);
   const [pinAdminDesbloqueo, setPinAdminDesbloqueo] = useState('');
+  const [avisoSupabase, setAvisoSupabase] = useState('');
+
+  useEffect(() => {
+    let cancel = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/salud-supabase', { credentials: 'include', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (cancel) return;
+        if (data?.ok) {
+          setAvisoSupabase('');
+          return;
+        }
+        if (data?.sameKeyByMistake) {
+          setAvisoSupabase(
+            'SUPABASE_SERVICE_ROLE_KEY y SUPABASE_ANON_KEY son iguales. La service_role debe ser la otra clave del panel de Supabase.',
+          );
+          return;
+        }
+        if (data?.refMismatch) {
+          setAvisoSupabase(
+            data?.probe?.error ||
+              'SUPABASE_URL y las keys no coinciden (proyectos distintos). Actualiza URL + anon + service_role del mismo proyecto.',
+          );
+          return;
+        }
+        if (data?.serviceRoleClaim && data.serviceRoleClaim !== 'service_role') {
+          setAvisoSupabase(
+            `SUPABASE_SERVICE_ROLE_KEY no es service_role (ahora es «${data.serviceRoleClaim}»). Copia la clave service_role en secretos.`,
+          );
+          return;
+        }
+        const err = data?.probe?.error || '';
+        if (/invalid api key|jwt|service_role|SUPABASE_|proyecto/i.test(err)) {
+          setAvisoSupabase(err);
+          return;
+        }
+        if (!data?.hasServiceRole || !data?.hasUrl) {
+          setAvisoSupabase('Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en los secretos de la app.');
+        }
+      } catch {
+        if (!cancel) setAvisoSupabase('');
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, []);
 
   const cancelarDesbloqueo = () => {
     setPedirAdminDesbloqueo(false);
@@ -83,6 +131,23 @@ export default function PantallaLogin({
               ? 'Ingresa tu PIN'
               : 'Elige la tienda y escribe tu PIN. En la caja puedes fijarla con el botón de abajo.'}
         </p>
+
+        {avisoSupabase ? (
+          <p
+            className="login-hint"
+            style={{
+              marginTop: '0.75rem',
+              padding: '0.65rem 0.75rem',
+              borderRadius: 8,
+              background: '#fff3cd',
+              color: '#664d03',
+              fontSize: '0.85rem',
+              lineHeight: 1.35,
+            }}
+          >
+            {avisoSupabase}
+          </p>
+        ) : null}
 
         {!tiendaFijadaParaAcceso && !sucursalFijaEnv && (
           <>

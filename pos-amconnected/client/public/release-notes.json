@@ -1,10 +1,10 @@
 {
-  "title": "Diagnóstico de API key + login sin cliente",
-  "summary": "Si Supabase responde Invalid API key, el mensaje indica qué secreto revisar. La presencia opcional ya no tapa el login.",
+  "title": "Config Supabase en runtime",
+  "summary": "La app usa primero los secretos del host (/api/public-config), no una VITE key vieja del build. Detecta keys de otro proyecto y muestra el error en el login.",
   "changes": [
-    "Login PIN no exige el cliente Supabase del navegador",
-    "Mensaje claro cuando SERVICE_ROLE / ANON / URL están mal",
-    "Presencia: Invalid API key o tabla faltante no muestran aviso rojo",
-    "Endpoint /api/salud-supabase para diagnosticar secretos"
+    "Prioridad: public-config del servidor sobre VITE_* del build",
+    "Detecta SERVICE_ROLE_KEY = anon o JWT de otro proyecto (ref mismatch)",
+    "Banner en login con el diagnóstico de /api/salud-supabase",
+    "cleanSecret ya no destroza JWTs"
   ]
 }

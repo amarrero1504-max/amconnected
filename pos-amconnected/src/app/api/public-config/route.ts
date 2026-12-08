@@ -3,10 +3,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function cleanSecret(value: string | undefined | null): string {
+  // Solo whitespace exterior / wraps; no toca el JWT.
   return String(value || "")
     .trim()
     .replace(/^['"]|['"]$/g, "")
-    .replace(/\s+/g, "");
+    .replace(/[\r\n\t]+/g, "");
 }
 
 export async function GET() {
