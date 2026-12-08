@@ -17,16 +17,21 @@ function creds() {
 }
 
 export function getSupabaseServer(): SupabaseClient {
-  const { url, key, service } = creds();
+  const { url, key, service, anonFallback } = creds();
   if (!url || !key) {
     throw new Error(
       "Faltan SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (o ANON) en el servidor.",
     );
   }
-  // Con RLS activo la anon key no alcanza: el host necesita service role.
+  // Con RLS deny-anon el host necesita service role; en producción no hay fallback.
   if (!service && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SUPABASE_SERVICE_ROLE_KEY es obligatorio en producción (las tablas sensibles tienen RLS deny-anon).",
+    );
+  }
+  if (!service && anonFallback) {
     console.warn(
-      "[pos-amconnected] SUPABASE_SERVICE_ROLE_KEY ausente; tras aplicar fix_rls_lockdown_sensitive.sql las APIs fallarán con la anon key.",
+      "[pos-amconnected] SUPABASE_SERVICE_ROLE_KEY ausente; usando anon solo en desarrollo. Tras fix_rls_lockdown_*.sql las APIs fallarán sin service role.",
     );
   }
   return createClient(url, key, {

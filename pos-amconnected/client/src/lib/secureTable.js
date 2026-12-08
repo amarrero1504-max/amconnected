@@ -12,6 +12,15 @@ const SECURE_TABLES = new Set([
   'transito_efectivo',
   'contabilidad_notificaciones',
   'pos_autorizacion_turno_fh',
+  // Coberturas CT (PIN temporal) + RH + dinero / vales / préstamos
+  'pos_cubre_solicitudes',
+  'rh_recontratacion_pins',
+  'rh_empleados',
+  'prestamos',
+  'prestamos_interarea',
+  'vales',
+  'pagares',
+  'fondo_prestamos_mov',
 ]);
 
 export function esTablaSegura(nombre) {

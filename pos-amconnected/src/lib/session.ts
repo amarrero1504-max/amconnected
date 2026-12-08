@@ -29,8 +29,18 @@ type G = typeof globalThis & { __posAmcSessionPassword?: string };
 function password(): string {
   const fromEnv = process.env.SESSION_PASSWORD?.trim() ?? "";
   if (fromEnv.length >= 32) return fromEnv;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_PASSWORD (≥32 caracteres) es obligatorio en producción. Sin él las sesiones se invalidan al reiniciar el proceso.",
+    );
+  }
   const g = globalThis as G;
-  g.__posAmcSessionPassword ??= randomBytes(32).toString("hex");
+  if (!g.__posAmcSessionPassword) {
+    g.__posAmcSessionPassword = randomBytes(32).toString("hex");
+    console.warn(
+      "[pos-amconnected] SESSION_PASSWORD ausente o corto; usando secreto efímero de desarrollo. Define uno ≥32 en .env.",
+    );
+  }
   return g.__posAmcSessionPassword;
 }
 

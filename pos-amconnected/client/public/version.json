@@ -1,20 +1,20 @@
 {
   "version": "1.1.0",
-  "buildId": "7486aa0",
-  "branch": "cursor/pos-amconnected-rls-lockdown-5d3c",
-  "builtAt": "2026-12-08T14:47:00.058Z",
-  "title": "Gráficas con captura manual del auditor",
-  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "buildId": "95fe4b3",
+  "branch": "cursor/pos-amconnected-ops-secure-9627",
+  "builtAt": "2026-12-08T19:03:47.705Z",
+  "title": "CT en proxy + lockdown RH",
+  "summary": "La app CT vuelve a leer sus coberturas por proxy. RH y el PIN de cubre turno quedan fuera de la anon key.",
   "changes": [
-    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
-    "Pareto entre sucursales por faltante capturado",
-    "Por tienda: cada captura guardada como columna",
-    "Ya no se mezclan faltantes del conteo del sistema",
-    "Fix login blockers for missing optional tables and non-digit PINs",
-    "Update client version.json after RLS lockdown build",
-    "Lock down sensitive Supabase tables behind RLS and a session proxy",
-    "Move after-hours turn authorization grants to the server (#33)",
-    "Update client version.json after turno authz server build",
-    "Move after-hours turn grants off the anon key to a secure server API"
+    "CT móvil: SELECT permitido a sus coberturas y catálogo cubre_turno",
+    "rh_empleados bajo proxy (solo lectura; escrituras por API RH)",
+    "pos_pin_cubre_turno deny-anon; solo /api/secure/cubre-turno",
+    "SESSION_PASSWORD y SERVICE_ROLE obligatorios en producción",
+    "Proxy + RLS para vales, préstamos, pagarés y coberturas CT",
+    "Fix CT proxy reads and lock down RH plus cubre-turno PIN",
+    "Update client version.json after ops-secure build",
+    "Harden pos-amconnected ops: require prod secrets and lock money/cubre tables",
+    "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
+    "Update version.json after login soft-fail build"
   ]
 }
