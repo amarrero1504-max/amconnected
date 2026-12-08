@@ -3274,14 +3274,10 @@ export default function Configuracion({
                           <span
                             style={{
                               fontFamily: 'ui-monospace, monospace',
-                              letterSpacing: pinsSocioVisibles.has(s.id) ? '0.05em' : '0.15em',
+                              letterSpacing: '0.15em',
                             }}
                           >
-                            {s.pin_acceso
-                              ? pinsSocioVisibles.has(s.id)
-                                ? s.pin_acceso
-                                : '••••••'
-                              : '—'}
+                            {s.tiene_pin_acceso || s.pin_acceso ? '••••••' : '—'}
                           </span>
                         )}
                       </td>
@@ -3290,30 +3286,14 @@ export default function Configuracion({
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                             <button
                               type="button"
-                              className="btn btn-gold"
-                              style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }}
-                              onClick={() => {
-                                setPinsSocioVisibles((prev) => {
-                                  const n = new Set(prev);
-                                  if (n.has(s.id)) n.delete(s.id);
-                                  else n.add(s.id);
-                                  return n;
-                                });
-                              }}
-                              disabled={!s.pin_acceso}
-                            >
-                              {pinsSocioVisibles.has(s.id) ? 'Ocultar' : 'Ver PIN'}
-                            </button>
-                            <button
-                              type="button"
                               className="btn btn-ghost"
                               style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }}
                               onClick={() => {
                                 setPinSocioEnEdicion(s.id);
-                                setNuevoPinSocioDraft(s.pin_acceso || '');
+                                setNuevoPinSocioDraft('');
                               }}
                             >
-                              Editar
+                              {s.tiene_pin_acceso || s.pin_acceso ? 'Cambiar PIN' : 'Asignar PIN'}
                             </button>
                           </div>
                         ) : null}

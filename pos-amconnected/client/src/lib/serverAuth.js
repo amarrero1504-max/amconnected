@@ -14,6 +14,39 @@ async function postJson(url, body) {
   return { res, data };
 }
 
+/** Login Socio 3B por PIN (servidor; rate-limit; no descarga PINs). */
+export async function loginSocioPinServidor(pin) {
+  const { res, data } = await postJson('/api/auth/socio-pin', {
+    pin: String(pin || '').trim(),
+  });
+  if (res.status === 429) {
+    return { ok: false, match: false, error: data?.error || 'Demasiados intentos.', user: null, cliente: null };
+  }
+  if (!res.ok || !data?.ok) {
+    return { ok: false, match: false, error: data?.error || 'Error de servidor.', user: null, cliente: null };
+  }
+  return {
+    ok: true,
+    match: Boolean(data.match && data.user),
+    aviso: data.aviso || null,
+    error: null,
+    user: data.user || null,
+    cliente: data.cliente || null,
+  };
+}
+
+/** Guardar/quitar PIN Socio 3B (admin principal). */
+export async function guardarPinAccesoSocioServidor(clienteId, pin) {
+  const { res, data } = await postJson('/api/secure/socio-pin', {
+    clienteId,
+    pin: pin == null ? '' : String(pin),
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.' };
+  }
+  return { ok: true, tiene_pin_acceso: Boolean(data.tiene_pin_acceso) };
+}
+
 /** Login: valida PIN en servidor y crea cookie httpOnly. */
 export async function loginConPinServidor(pin, sucursalId) {
   const { res, data } = await postJson('/api/auth/login', {
