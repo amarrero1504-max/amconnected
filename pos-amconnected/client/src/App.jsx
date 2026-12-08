@@ -1013,19 +1013,26 @@ function App() {
     }
 
     // PIN temporal de cobertura CT (aceptada: solo esa tienda/fecha).
+    // Si el cliente browser no tiene anon key válida, no bloquear: el login va por /api/auth.
     try {
-      const { validarPinTemporalCt, construirUsuarioDesdeSolicitudCt } = await import('./lib/cubreSolicitudes.js');
-      const pinTemp = await validarPinTemporalCt(supabase, p, sucursal, new Date(), { login: true });
-      if (pinTemp.ok && (pinTemp.usuario || pinTemp.solicitud)) {
-        const u = pinTemp.usuario || construirUsuarioDesdeSolicitudCt(pinTemp.solicitud);
-        await completarLogin(u, { cubreTurno: true });
-        return;
-      }
-      // PIN reconocido pero no usable ahora (otra tienda / día futuro / vencido).
-      if (pinTemp.error && pinTemp.razon && pinTemp.razon !== 'falta_tabla') {
-        alert(pinTemp.error);
-        setPin('');
-        return;
+      if (supabase) {
+        const { validarPinTemporalCt, construirUsuarioDesdeSolicitudCt } = await import('./lib/cubreSolicitudes.js');
+        const pinTemp = await validarPinTemporalCt(supabase, p, sucursal, new Date(), { login: true });
+        if (pinTemp.ok && (pinTemp.usuario || pinTemp.solicitud)) {
+          const u = pinTemp.usuario || construirUsuarioDesdeSolicitudCt(pinTemp.solicitud);
+          await completarLogin(u, { cubreTurno: true });
+          return;
+        }
+        const errTmp = String(pinTemp.error || '');
+        // Credencial mala del browser: seguir al login del host.
+        if (/invalid api key|invalid jwt/i.test(errTmp)) {
+          /* ignore */
+        } else if (pinTemp.error && pinTemp.razon && pinTemp.razon !== 'falta_tabla') {
+          // PIN reconocido pero no usable ahora (otra tienda / día futuro / vencido).
+          alert(pinTemp.error);
+          setPin('');
+          return;
+        }
       }
     } catch {
       /* tabla aún no migrada: seguir flujo normal */

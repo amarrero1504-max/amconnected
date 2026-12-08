@@ -3,10 +3,47 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 function cleanSecret(value: string | undefined | null): string {
   // Quita comillas/espacios/saltos que a veces se pegan al guardar el secreto.
+  // No borra caracteres del JWT: solo whitespace exterior y wraps.
   return String(value || "")
     .trim()
     .replace(/^['"]|['"]$/g, "")
-    .replace(/\s+/g, "");
+    .replace(/[\r\n\t]+/g, "");
+}
+
+type JwtHints = { role: string | null; ref: string | null };
+
+/** Lee claims del JWT de Supabase sin verificar firma (solo diagnóstico). */
+export function jwtHints(token: string): JwtHints {
+  const parts = String(token || "").split(".");
+  if (parts.length < 2) return { role: null, ref: null };
+  try {
+    // base64url → base64 estándar para Buffer.from(..., "base64")
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const json = Buffer.from(b64, "base64").toString("utf8");
+    const payload = JSON.parse(json) as { role?: string; ref?: string };
+    return {
+      role: payload.role ? String(payload.role) : null,
+      ref: payload.ref ? String(payload.ref) : null,
+    };
+  } catch {
+    return { role: null, ref: null };
+  }
+}
+
+/** Solo el claim `role` (compat). */
+export function jwtRoleHint(token: string): string | null {
+  return jwtHints(token).role;
+}
+
+/** Project ref del host de SUPABASE_URL (xxx.supabase.co → xxx). */
+export function supabaseUrlRef(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const m = host.match(/^([a-z0-9-]+)\.supabase\.co$/i);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 function creds() {
@@ -36,6 +73,22 @@ export function getSupabaseServer(): SupabaseClient {
     throw new Error(
       "SUPABASE_SERVICE_ROLE_KEY es obligatorio en producción (las tablas sensibles tienen RLS deny-anon).",
     );
+  }
+  if (service) {
+    const hints = jwtHints(service);
+    if (hints.role && hints.role !== "service_role") {
+      throw new Error(
+        `SUPABASE_SERVICE_ROLE_KEY no es service_role (el JWT dice role="${hints.role}"). ` +
+          "En Supabase → Settings → API copia la clave service_role, no la anon.",
+      );
+    }
+    const urlRef = supabaseUrlRef(url);
+    if (urlRef && hints.ref && hints.ref !== urlRef) {
+      throw new Error(
+        `SUPABASE_SERVICE_ROLE_KEY es de otro proyecto (JWT ref="${hints.ref}", URL="${urlRef}"). ` +
+          "Copia URL + keys del mismo proyecto en Supabase → Settings → API.",
+      );
+    }
   }
   if (!service && anonFallback) {
     console.warn(
