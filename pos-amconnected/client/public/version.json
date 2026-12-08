@@ -11,7 +11,6 @@
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
-    "Move Socio 3B PIN login to the server and fix rate-limit IP keying",
     "Harden pos-amconnected publish: repartidores API and remaining XSS (#25)",
     "Remove name-based admin backdoor and fix liquidation XSS (#24)",
     "Move RH and privileged user writes to principal-admin APIs (#23)",
