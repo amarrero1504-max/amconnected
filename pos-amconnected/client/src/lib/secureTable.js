@@ -21,6 +21,17 @@ const SECURE_TABLES = new Set([
   'vales',
   'pagares',
   'fondo_prestamos_mov',
+  // Cortes / gastos / nómina
+  'cortes_caja',
+  'cortes_contabilidad_cierres',
+  'cortes_contabilidad_gastos',
+  'cortes_contabilidad_estado',
+  'cortes_contabilidad_folios',
+  'gastos_evidencia',
+  'gastos_evidencia_archivos',
+  'nomina_periodos',
+  'nomina_lineas',
+  'asistencias',
 ]);
 
 export function esTablaSegura(nombre) {

@@ -26,6 +26,16 @@ const ALLOWED_TABLES = new Set([
   "vales",
   "pagares",
   "fondo_prestamos_mov",
+  "cortes_caja",
+  "cortes_contabilidad_cierres",
+  "cortes_contabilidad_gastos",
+  "cortes_contabilidad_estado",
+  "cortes_contabilidad_folios",
+  "gastos_evidencia",
+  "gastos_evidencia_archivos",
+  "nomina_periodos",
+  "nomina_lineas",
+  "asistencias",
 ]);
 
 /** Escrituras a estas tablas van por rutas /api/secure/* dedicadas (admin principal). */

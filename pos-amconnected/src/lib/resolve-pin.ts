@@ -2,9 +2,27 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   hashPin,
-  isHashedPinValue,
+  hashPinCandidates,
   pinsMatch,
 } from "@/lib/rate-limit";
+
+function dbAccessError(error: { code?: string; message?: string } | null | undefined): string | null {
+  if (!error) return null;
+  const msg = String(error.message || "");
+  const low = msg.toLowerCase();
+  if (
+    error.code === "42501" ||
+    low.includes("permission denied") ||
+    low.includes("row-level security") ||
+    low.includes("rls")
+  ) {
+    return "El servidor no puede leer usuarios (falta SUPABASE_SERVICE_ROLE_KEY o RLS mal aplicada).";
+  }
+  if (error.code === "42P01" || low.includes("does not exist") || low.includes("schema cache")) {
+    return "Falta la tabla usuarios en Supabase.";
+  }
+  return null;
+}
 
 type UserRow = Record<string, unknown> & {
   id: string;
@@ -29,12 +47,15 @@ async function maybeUpgradePinHash(
   user: UserRow,
   plainPin: string,
 ): Promise<void> {
-  if (!user?.id || isHashedPinValue(user.pin)) return;
-  // Migra PIN en claro → hash en cuanto coincide (best-effort).
+  if (!user?.id) return;
+  const current = hashPin(plainPin);
+  // Ya con el pepper actual: nada que hacer.
+  if (String(user.pin || "") === current) return;
+  // Migra plaintext o hash con pepper legacy → pepper actual (best-effort).
   try {
     await sb
       .from("usuarios")
-      .update({ pin: hashPin(plainPin) })
+      .update({ pin: current })
       .eq("id", user.id);
   } catch {
     /* ignore */
@@ -66,15 +87,17 @@ export async function resolvePinServer(
     };
   }
   const suc = String(sucursalActiva || "").trim() || "MAIN";
-  const hashed = hashPin(p);
+  const hashCandidates = hashPinCandidates(p);
 
-  // 1) Lookup por hash (almacenamiento hasheado). Incluye administrador principal.
+  // 1) Lookup por hash (pepper actual + legacy). Incluye administrador principal.
   {
     const { data, error } = await sb
       .from("usuarios")
       .select("*")
-      .eq("pin", hashed)
-      .limit(20);
+      .in("pin", hashCandidates)
+      .limit(40);
+    const accessErr = dbAccessError(error);
+    if (accessErr) return { user: null, error: accessErr };
     if (!error) {
       const list = ((data || []) as UserRow[]).filter((u) => u && activo(u));
       const principales = list.filter((u) => u.es_admin_principal === true);
@@ -83,6 +106,7 @@ export async function resolvePinServer(
           principales.find((u) => u.sucursal_id === suc) ||
           principales.find((u) => u.sucursal_id === "MAIN") ||
           principales[0];
+        await maybeUpgradePinHash(sb, chosen, p);
         return { user: stripPin(chosen), error: null };
       }
       const admins = list.filter((u) => adminSinAnclaje(u.rol));
@@ -91,39 +115,58 @@ export async function resolvePinServer(
           admins.find((u) => u.sucursal_id === suc) ||
           admins.find((u) => u.sucursal_id === "MAIN") ||
           admins[0];
+        await maybeUpgradePinHash(sb, chosen, p);
         return { user: stripPin(chosen), error: null };
       }
       const enTienda = list.find((u) => u.sucursal_id === suc);
-      if (enTienda) return { user: stripPin(enTienda), error: null };
-      if (list.length === 1) return { user: stripPin(list[0]), error: null };
+      if (enTienda) {
+        await maybeUpgradePinHash(sb, enTienda, p);
+        return { user: stripPin(enTienda), error: null };
+      }
+      if (list.length === 1) {
+        await maybeUpgradePinHash(sb, list[0], p);
+        return { user: stripPin(list[0]), error: null };
+      }
     }
   }
 
   // 2) Legacy: candidatos por sucursal + admins (incl. principal); comparar en memoria.
   const candidates: UserRow[] = [];
-  const { data: enSuc } = await sb
+  const { data: enSuc, error: eSuc } = await sb
     .from("usuarios")
     .select("*")
     .eq("sucursal_id", suc)
     .limit(300);
+  {
+    const accessErr = dbAccessError(eSuc);
+    if (accessErr) return { user: null, error: accessErr };
+  }
   for (const u of (enSuc || []) as UserRow[]) {
     if (u) candidates.push(u);
   }
-  const { data: adminsAll } = await sb
+  const { data: adminsAll, error: eAdm } = await sb
     .from("usuarios")
     .select("*")
     .eq("rol", "Administrador")
     .limit(100);
+  {
+    const accessErr = dbAccessError(eAdm);
+    if (accessErr) return { user: null, error: accessErr };
+  }
   for (const u of (adminsAll || []) as UserRow[]) {
     if (u && !candidates.some((c) => c.id === u.id)) {
       candidates.push(u);
     }
   }
-  const { data: principalesAll } = await sb
+  const { data: principalesAll, error: ePrin } = await sb
     .from("usuarios")
     .select("*")
     .eq("es_admin_principal", true)
     .limit(20);
+  {
+    const accessErr = dbAccessError(ePrin);
+    if (accessErr) return { user: null, error: accessErr };
+  }
   for (const u of (principalesAll || []) as UserRow[]) {
     if (u && !candidates.some((c) => c.id === u.id)) {
       candidates.push(u);

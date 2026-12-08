@@ -6,7 +6,6 @@ import {
   clearLoginFailures,
   hashPin,
   loginSourceKey,
-  noteLoginFailure,
   pinsMatch,
 } from "@/lib/rate-limit";
 
@@ -67,7 +66,7 @@ export async function POST(request: Request) {
 
     if (error) {
       const msg = String(error.message || "").toLowerCase();
-      noteLoginFailure(key);
+      // Sonda de login: no sumar fallo (el PIN de empleado se valida después).
       if (
         msg.includes("clientes_maquinas") ||
         msg.includes("schema cache") ||
@@ -90,7 +89,11 @@ export async function POST(request: Request) {
             "Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase para habilitar PIN Socio.",
         });
       }
-      return Response.json({ ok: false, error: error.message }, { status: 500 });
+      return Response.json({
+        ok: true,
+        match: false,
+        aviso: error.message || "No se pudo consultar socios.",
+      });
     }
 
     let hit = (byHash || [])[0] as Record<string, unknown> | undefined;
@@ -105,7 +108,6 @@ export async function POST(request: Request) {
         .limit(400);
       if (e2) {
         const msg2 = String(e2.message || "").toLowerCase();
-        noteLoginFailure(key);
         if (
           msg2.includes("clientes_maquinas") ||
           msg2.includes("schema cache") ||
@@ -138,7 +140,7 @@ export async function POST(request: Request) {
     }
 
     if (!hit) {
-      noteLoginFailure(key);
+      // Sin match de socio ≠ fallo de login; el flujo sigue con empleados.
       return Response.json({ ok: true, match: false, user: null, cliente: null });
     }
 

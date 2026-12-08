@@ -5,7 +5,6 @@ import {
   claimLoginAttempt,
   clearLoginFailures,
   loginSourceKey,
-  noteLoginFailure,
 } from "@/lib/rate-limit";
 import {
   construirUsuarioDesdeSolicitudCt,
@@ -88,7 +87,6 @@ export async function POST(request: Request) {
 
     if (error) {
       if (faltaTabla(error)) {
-        noteLoginFailure(key);
         return Response.json({
           ok: true,
           match: false,
@@ -109,7 +107,6 @@ export async function POST(request: Request) {
         .limit(10);
       if (retry.error) {
         if (faltaTabla(retry.error)) {
-          noteLoginFailure(key);
           return Response.json({
             ok: true,
             match: false,
@@ -119,24 +116,24 @@ export async function POST(request: Request) {
               "Falta la tabla de coberturas CT. Ejecuta supabase/fix_cubre_solicitudes.sql en Supabase.",
           });
         }
-        noteLoginFailure(key);
-        return Response.json(
-          { ok: false, error: retry.error.message },
-          { status: 500 },
-        );
+        // Sonda: no tumbar login de empleados.
+        return Response.json({
+          ok: true,
+          match: false,
+          error: retry.error.message,
+        });
       }
       rows = (retry.data || []) as SolicitudCtRow[];
     } else {
       rows = (data || []) as SolicitudCtRow[];
     }
     if (!rows.length) {
-      noteLoginFailure(key);
+      // Sin match de PIN temporal ≠ fallo de login de empleados.
       return Response.json({ ok: true, match: false });
     }
 
     const resolved = resolverPinTemporalEncontrado(rows, sucursalId, new Date());
     if (!resolved.ok) {
-      noteLoginFailure(key);
       return Response.json({
         ok: true,
         match: false,

@@ -40,6 +40,13 @@ test("tablas de dinero/cubre/RH están en la allowlist", () => {
     "vales",
     "pagares",
     "fondo_prestamos_mov",
+    "cortes_caja",
+    "cortes_contabilidad_cierres",
+    "cortes_contabilidad_gastos",
+    "gastos_evidencia",
+    "nomina_periodos",
+    "nomina_lineas",
+    "asistencias",
   ]) {
     assert.ok(tables.has(t), `falta ${t}`);
   }

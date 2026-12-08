@@ -7,7 +7,6 @@ import {
   hashPin,
   isHashedPinValue,
   loginSourceKey,
-  noteLoginFailure,
   pinsMatch,
 } from "@/lib/rate-limit";
 
@@ -98,18 +97,21 @@ export async function POST(request: Request) {
       .limit(300);
 
     if (error) {
-      noteLoginFailure(key);
-      return Response.json({ ok: false, error: error.message }, { status: 500 });
+      // Sonda: no sumar fallo ni tumbar login de empleados.
+      return Response.json({
+        ok: true,
+        match: false,
+        error: error.message,
+      });
     }
 
     const emp = (data || []).find((e) => pinMatchesExtras(extrasOf(e), pin));
     if (!emp) {
-      noteLoginFailure(key);
+      // Sin match de PIN móvil CT ≠ fallo de login de empleados.
       return Response.json({ ok: true, match: false });
     }
 
     if (!isMobile) {
-      noteLoginFailure(key);
       return Response.json({
         ok: false,
         match: true,
@@ -138,7 +140,6 @@ export async function POST(request: Request) {
 
     const anclado = String(ex.ct_dispositivo_id || "").trim();
     if (anclado && deviceId && anclado !== deviceId) {
-      noteLoginFailure(key);
       return Response.json({
         ok: false,
         match: true,
@@ -160,7 +161,6 @@ export async function POST(request: Request) {
         .update({ extras: next, updated_at: new Date().toISOString() })
         .eq("id", emp.id);
       if (upErr) {
-        noteLoginFailure(key);
         return Response.json({ ok: false, error: upErr.message }, { status: 500 });
       }
       emp.extras = next;
