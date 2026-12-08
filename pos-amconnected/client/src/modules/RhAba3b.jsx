@@ -923,7 +923,9 @@ export default function RhAba3b({ supabase, user, sucursal, altaInicial = null, 
               <div style={{ margin: '0 0 0.65rem' }}>
                 <div className="muted" style={{ fontSize: '0.78rem', marginBottom: 4 }}>PIN del celular (perfil RH)</div>
                 <span className="ct-pin-movil-rh">
-                  {String(empleado.extras?.ct_pin_movil || '— no generado —')}
+                  {empleado.extras?.ct_pin_movil_hash || empleado.extras?.ct_pin_movil
+                    ? 'Configurado (no se muestra)'
+                    : '— no generado —'}
                 </span>
                 <div className="muted" style={{ fontSize: '0.8rem', marginTop: 6 }}>
                   {empleado.extras?.ct_dispositivo_id ? 'Dispositivo anclado a su celular' : 'Sin dispositivo anclado aún'}

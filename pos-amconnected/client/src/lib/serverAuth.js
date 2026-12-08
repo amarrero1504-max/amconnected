@@ -203,3 +203,68 @@ export async function loginRepartidorPinServidor(pin) {
     recolectorId: data.recolectorId,
   };
 }
+
+/** Login PIN móvil CT (servidor; no descarga PINs). */
+export async function verifyPinMovilCtServidor(pin, { deviceId, isMobile } = {}) {
+  const { res, data } = await postJson('/api/auth/cubre-pin-movil', {
+    pin: String(pin || '').trim(),
+    deviceId: deviceId || '',
+    isMobile: Boolean(isMobile),
+  });
+  if (res.status >= 500) {
+    return { ok: false, match: false, error: data?.error || 'Error de servidor.' };
+  }
+  return {
+    ok: Boolean(data?.ok && data?.match && data?.usuario),
+    match: Boolean(data?.match),
+    pinCt: Boolean(data?.pinCt || data?.match),
+    soloMovil: Boolean(data?.soloMovil),
+    dispositivoAjeno: Boolean(data?.dispositivoAjeno),
+    error: data?.error || null,
+    usuario: data?.usuario || null,
+    empleado: data?.empleado || null,
+  };
+}
+
+export async function asegurarPinMovilCtServidor(rhId, { forzar = false } = {}) {
+  const { res, data } = await postJson('/api/secure/cubre-pin-movil', {
+    action: forzar ? 'regenerar' : 'ensure',
+    rhId,
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.' };
+  }
+  return {
+    ok: true,
+    pin: data.pin || null,
+    yaExiste: Boolean(data.yaExiste),
+    regenerado: Boolean(data.regenerado),
+    dispositivoAnclado: Boolean(data.dispositivoAnclado),
+  };
+}
+
+export async function liberarPinMovilCtServidor(rhId) {
+  const { res, data } = await postJson('/api/secure/cubre-pin-movil', {
+    action: 'liberar',
+    rhId,
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.' };
+  }
+  return { ok: true };
+}
+
+export async function statusPinMovilCtServidor(rhId) {
+  const { res, data } = await postJson('/api/secure/cubre-pin-movil', {
+    action: 'status',
+    rhId,
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, configurado: false, error: data?.error || 'No autorizado.' };
+  }
+  return {
+    ok: true,
+    configurado: Boolean(data.configurado),
+    dispositivoAnclado: Boolean(data.dispositivoAnclado),
+  };
+}
