@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "273a183",
+  "buildId": "af4a5f6",
   "branch": "cursor/pos-amconnected-prefer-runtime-supabase-9627",
-  "builtAt": "2026-12-08T19:39:06.271Z",
+  "builtAt": "2026-12-08T19:40:29.069Z",
   "title": "Config Supabase en runtime",
   "summary": "La app usa primero los secretos del host (/api/public-config), no una VITE key vieja del build. Detecta keys de otro proyecto y muestra el error en el login.",
   "changes": [
@@ -10,11 +10,11 @@
     "Detecta SERVICE_ROLE_KEY = anon o JWT de otro proyecto (ref mismatch)",
     "Banner en login con el diagnóstico de /api/salud-supabase",
     "cleanSecret ya no destroza JWTs",
+    "Prefer host Supabase secrets over baked VITE keys",
     "Fix login when Supabase API key is invalid / presence noise (#37)",
     "Fix PIN login blockers + lockdown cortes/nómina (#36)",
     "Harden pos-amconnected: prod secrets + lockdown money/cubre (#35)",
     "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
-    "Update version.json after login soft-fail build",
-    "Fix login blockers for missing optional tables and non-digit PINs"
+    "Update version.json after login soft-fail build"
   ]
 }
