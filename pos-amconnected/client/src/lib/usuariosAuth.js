@@ -1,11 +1,6 @@
 import { normalizarCodigoTienda, etiquetaTienda, esCentralAdmin } from '../constants/sucursales.js';
 import { normalizarRol } from './roles.js';
 
-/** La cuenta oculta del administrador principal no entra con PIN. */
-function esAdminPrincipalOculto(user) {
-  return user?.es_admin_principal === true;
-}
-
 export function sucursalUsuario(user) {
   const s = user?.sucursal_id;
   return s ? normalizarCodigoTienda(s) : null;
@@ -136,9 +131,7 @@ export async function buscarUsuarioPorPinYSucursal(supabase, pin, sucursalActiva
       : await resolverPinServidor(p, suc);
     if (result.error) return { user: null, error: result.error };
     if (!result.user) return { user: null, error: null };
-    if (esAdminPrincipalOculto(result.user)) {
-      return { user: null, error: 'PIN incorrecto.' };
-    }
+    // Admin principal sí entra con su PIN (sigue oculto en listados de Usuarios/RH).
     const r = rechazarSiInactivo(result.user);
     if (r.error) return r;
     // Compat flags opcionales (reloj / corrección de marcajes) — el servidor ya filtró admin/tienda.

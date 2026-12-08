@@ -50,6 +50,7 @@ function stripPin(user: UserRow): Omit<UserRow, "pin"> {
  * Resuelve PIN sin .eq('pin', plaintext).
  * 1) Busca por hash (PIN ya migrado).
  * 2) Carga candidatos de la sucursal / admins y compara en memoria; migra a hash.
+ * Incluye administrador principal (dueño): puede iniciar sesión con su PIN.
  */
 export async function resolvePinServer(
   sb: SupabaseClient,
@@ -67,7 +68,7 @@ export async function resolvePinServer(
   const suc = String(sucursalActiva || "").trim() || "MAIN";
   const hashed = hashPin(p);
 
-  // 1) Lookup por hash (almacenamiento hasheado).
+  // 1) Lookup por hash (almacenamiento hasheado). Incluye administrador principal.
   {
     const { data, error } = await sb
       .from("usuarios")
@@ -75,9 +76,15 @@ export async function resolvePinServer(
       .eq("pin", hashed)
       .limit(20);
     if (!error) {
-      const list = ((data || []) as UserRow[]).filter(
-        (u) => u && !u.es_admin_principal && activo(u),
-      );
+      const list = ((data || []) as UserRow[]).filter((u) => u && activo(u));
+      const principales = list.filter((u) => u.es_admin_principal === true);
+      if (principales.length) {
+        const chosen =
+          principales.find((u) => u.sucursal_id === suc) ||
+          principales.find((u) => u.sucursal_id === "MAIN") ||
+          principales[0];
+        return { user: stripPin(chosen), error: null };
+      }
       const admins = list.filter((u) => adminSinAnclaje(u.rol));
       if (admins.length) {
         const chosen =
@@ -92,7 +99,7 @@ export async function resolvePinServer(
     }
   }
 
-  // 2) Legacy: candidatos por sucursal + admins; comparar PIN en memoria (no en SQL).
+  // 2) Legacy: candidatos por sucursal + admins (incl. principal); comparar en memoria.
   const candidates: UserRow[] = [];
   const { data: enSuc } = await sb
     .from("usuarios")
@@ -100,7 +107,7 @@ export async function resolvePinServer(
     .eq("sucursal_id", suc)
     .limit(300);
   for (const u of (enSuc || []) as UserRow[]) {
-    if (u && !u.es_admin_principal) candidates.push(u);
+    if (u) candidates.push(u);
   }
   const { data: adminsAll } = await sb
     .from("usuarios")
@@ -108,7 +115,17 @@ export async function resolvePinServer(
     .eq("rol", "Administrador")
     .limit(100);
   for (const u of (adminsAll || []) as UserRow[]) {
-    if (u && !u.es_admin_principal && !candidates.some((c) => c.id === u.id)) {
+    if (u && !candidates.some((c) => c.id === u.id)) {
+      candidates.push(u);
+    }
+  }
+  const { data: principalesAll } = await sb
+    .from("usuarios")
+    .select("*")
+    .eq("es_admin_principal", true)
+    .limit(20);
+  for (const u of (principalesAll || []) as UserRow[]) {
+    if (u && !candidates.some((c) => c.id === u.id)) {
       candidates.push(u);
     }
   }
@@ -137,8 +154,12 @@ export async function resolvePinServer(
     };
   }
 
+  const principales = activos.filter((u) => u.es_admin_principal === true);
   const admins = activos.filter((u) => adminSinAnclaje(u.rol));
   const chosen =
+    principales.find((u) => u.sucursal_id === suc) ||
+    principales.find((u) => u.sucursal_id === "MAIN") ||
+    principales[0] ||
     admins.find((u) => u.sucursal_id === suc) ||
     admins.find((u) => u.sucursal_id === "MAIN") ||
     admins[0] ||

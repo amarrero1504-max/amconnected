@@ -450,7 +450,7 @@ export default function Configuracion({
   const [turnosTienda, setTurnosTienda] = useState(() => {
     const activa = sucursalTurnosActiva(sucursal);
     if (activa && activa !== 'GLOBAL') return activa;
-    return listarSucursalesOperativas()[0] || 'FUSION';
+    return listarSucursalesOperativas()[0] || 'MAIN';
   });
   const [turnosTiendasSel, setTurnosTiendasSel] = useState(() => []);
   const [turnosGuardandoNube, setTurnosGuardandoNube] = useState(false);
@@ -2945,7 +2945,7 @@ export default function Configuracion({
       <div className="card" style={{ borderTop: '4px solid var(--brand-gold)' }}>
         <h3 style={{ margin: '0 0 0.5rem', color: 'var(--brand-blue)' }}>Catálogo de tiendas</h3>
         <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>
-          Tiendas base: <strong>MAIN</strong> (central de administración), <strong>FUSION</strong>, <strong>3B2, 3B3, 3B5, 3B6, 3B7, 3B9, 3B10</strong>. Puedes añadir más códigos; se guardan solo en este navegador.
+          Tiendas base: <strong>MAIN</strong> (central de administración) y <strong>CEDIS</strong> (almacén). Añade las tiendas de cada cliente con un código propio; se guardan en este navegador.
         </p>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem', alignItems: 'flex-end' }}>
           <label className="muted" style={{ flex: '1 1 200px' }}>
@@ -3012,7 +3012,7 @@ export default function Configuracion({
         <h3 style={{ margin: '0 0 0.5rem', color: 'var(--brand-blue)' }}>Calendario de inventarios semanales</h3>
         <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>
           Cada sucursal tiene un día fijo. La proyección de faltante en Inicio acumula desde ese día hasta el próximo inventario.
-          Base: 3B5 lun · 3B2 mar · FUSION jue · 3B6/3B7 vie · 3B9/3B10 sáb. Puedes cambiar el día o asignar una tienda nueva.
+          Asigna un día a cada tienda del cliente; puedes cambiarlo o agregar tiendas nuevas.
         </p>
         <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
           <table className="data">
