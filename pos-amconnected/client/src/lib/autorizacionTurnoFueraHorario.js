@@ -23,17 +23,6 @@ function limpiarExpiradas(lista, ahora = Date.now()) {
   return (lista || []).filter((a) => a.expiraEn > ahora);
 }
 
-function faltaTablaAuthFh(error) {
-  const msg = String(error?.message || error || '').toLowerCase();
-  const code = String(error?.code || '');
-  return (
-    code === '42P01' ||
-    code === 'PGRST205' ||
-    msg.includes('pos_autorizacion_turno_fh') ||
-    (msg.includes('schema cache') && msg.includes('autorizacion_turno'))
-  );
-}
-
 export function leerAutorizacionesTurnoFueraHorario() {
   try {
     const raw = localStorage.getItem(LS_AUTORIZACION_TURNO_FH);
@@ -54,6 +43,21 @@ function escribirAutorizacionesLocal(lista) {
   localStorage.setItem(LS_AUTORIZACION_TURNO_FH, JSON.stringify(limpiarExpiradas(lista)));
 }
 
+function upsertLocal(entry) {
+  if (!entry?.clave) return;
+  const next = [
+    ...leerAutorizacionesTurnoFueraHorario().filter((a) => a.clave !== entry.clave),
+    entry,
+  ];
+  escribirAutorizacionesLocal(next);
+}
+
+function quitarLocal(usuarioId, sucursal) {
+  const clave = claveAutorizacion(usuarioId, sucursal);
+  const next = leerAutorizacionesTurnoFueraHorario().filter((a) => a.clave !== clave);
+  escribirAutorizacionesLocal(next);
+}
+
 export function tieneAutorizacionFueraHorario(user, sucursal, date = new Date()) {
   if (!user?.id || !sucursal) return false;
   const clave = claveAutorizacion(user.id, sucursal);
@@ -62,133 +66,122 @@ export function tieneAutorizacionFueraHorario(user, sucursal, date = new Date())
 }
 
 /**
- * Otorga autorización local (+ nube si hay supabase).
- * Duración por defecto 8 h; el overlay de solicitud puede pasar 2–12 h.
+ * Otorga autorización vía API del host (service role).
+ * Requiere adminPin; ya no escribe con la anon key del browser.
  */
 export async function otorgarAutorizacionFueraHorario({
   usuarioId,
   sucursal,
   admin,
+  adminPin,
   duracionMs = DURACION_AUTORIZACION_TURNO_MS,
-  supabase = null,
+  supabase: _supabaseIgnored = null,
 } = {}) {
-  if (!usuarioId || !sucursal || !admin?.id) return null;
-  const ahora = Date.now();
-  const expiraEn = ahora + Math.max(15 * 60 * 1000, duracionMs);
-  const sid = normalizarCodigoTienda(sucursal);
-  const entry = {
-    clave: claveAutorizacion(usuarioId, sid),
-    usuarioId: String(usuarioId),
-    sucursal: sid,
-    adminId: String(admin.id),
-    adminNombre: String(admin.nombre || 'Administrador'),
-    otorgadoEn: ahora,
-    expiraEn,
-  };
-  const next = [...leerAutorizacionesTurnoFueraHorario().filter((a) => a.clave !== entry.clave), entry];
-  escribirAutorizacionesLocal(next);
+  if (!usuarioId || !sucursal) return null;
+  const pin = String(adminPin || '').trim();
+  if (!pin) return null;
 
-  if (supabase) {
-    const row = {
-      usuario_id: String(usuarioId),
-      sucursal_id: sid,
-      admin_id: String(admin.id),
-      admin_nombre: String(admin.nombre || 'Administrador'),
-      otorgado_en: new Date(ahora).toISOString(),
-      expira_en: new Date(expiraEn).toISOString(),
-    };
-    const { error } = await supabase
-      .from('pos_autorizacion_turno_fh')
-      .upsert(row, { onConflict: 'usuario_id,sucursal_id' });
-    if (error && !faltaTablaAuthFh(error)) {
-      console.warn('autorizacion turno FH nube:', error.message);
-    }
+  const { autorizacionTurnoFhActionServidor } = await import('./serverAuth.js');
+  const res = await autorizacionTurnoFhActionServidor('grant', {
+    usuarioId: String(usuarioId),
+    sucursalId: normalizarCodigoTienda(sucursal),
+    adminPin: pin,
+    duracionMs,
+  });
+  if (!res.ok || !res.entry) {
+    console.warn('autorizacion turno FH:', res.error || 'falló');
+    return null;
   }
-  return entry;
+  upsertLocal(res.entry);
+  return res.entry;
 }
 
 export function revocarAutorizacionFueraHorario(usuarioId, sucursal) {
-  const clave = claveAutorizacion(usuarioId, sucursal);
-  const next = leerAutorizacionesTurnoFueraHorario().filter((a) => a.clave !== clave);
-  escribirAutorizacionesLocal(next);
+  quitarLocal(usuarioId, sucursal);
 }
 
-/** Revoca en local + nube. */
-export async function revocarAutorizacionFueraHorarioNube(supabase, usuarioId, sucursal) {
+/** Revoca en local + servidor (sesión admin/gerente). */
+export async function revocarAutorizacionFueraHorarioNube(_supabase, usuarioId, sucursal) {
   revocarAutorizacionFueraHorario(usuarioId, sucursal);
-  if (!supabase || !usuarioId || !sucursal) return { ok: true };
-  const sid = normalizarCodigoTienda(sucursal);
-  const { error } = await supabase
-    .from('pos_autorizacion_turno_fh')
-    .delete()
-    .eq('usuario_id', String(usuarioId))
-    .eq('sucursal_id', sid);
-  if (error && faltaTablaAuthFh(error)) {
-    return { ok: true, aviso: AVISO_FALTA_AUTORIZACION_TURNO_FH };
-  }
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
+  if (!usuarioId || !sucursal) return { ok: true };
+  const { autorizacionTurnoFhActionServidor } = await import('./serverAuth.js');
+  const res = await autorizacionTurnoFhActionServidor('revoke', {
+    usuarioId: String(usuarioId),
+    sucursalId: normalizarCodigoTienda(sucursal),
+  });
+  if (!res.ok) return { ok: false, error: res.error || 'No se pudo revocar.' };
+  return { ok: true, aviso: res.aviso || null };
 }
 
 /**
- * Trae autorización vigente de la nube al local (antes de validar login).
+ * Trae autorización vigente del servidor al local (antes de validar login).
+ * Requiere sesión del empleado (o admin). No lee la tabla con anon key.
  */
-export async function sincronizarAutorizacionFueraHorarioDesdeNube(supabase, usuarioId, sucursal) {
-  if (!supabase || !usuarioId || !sucursal) return { ok: true, vigente: false };
+export async function sincronizarAutorizacionFueraHorarioDesdeNube(
+  _supabase,
+  usuarioId,
+  sucursal,
+) {
+  if (!usuarioId || !sucursal) return { ok: true, vigente: false };
   const sid = normalizarCodigoTienda(sucursal);
-  const ahoraIso = new Date().toISOString();
-  const { data, error } = await supabase
-    .from('pos_autorizacion_turno_fh')
-    .select('usuario_id,sucursal_id,admin_id,admin_nombre,otorgado_en,expira_en')
-    .eq('usuario_id', String(usuarioId))
-    .eq('sucursal_id', sid)
-    .gt('expira_en', ahoraIso)
-    .maybeSingle();
-  if (error) {
-    if (faltaTablaAuthFh(error)) return { ok: true, vigente: false, aviso: AVISO_FALTA_AUTORIZACION_TURNO_FH };
-    return { ok: false, error: error.message, vigente: false };
+  try {
+    const { autorizacionTurnoFhActionServidor } = await import('./serverAuth.js');
+    const res = await autorizacionTurnoFhActionServidor('sync', {
+      usuarioId: String(usuarioId),
+      sucursalId: sid,
+    });
+    if (!res.ok) {
+      // Sin sesión (p. ej. biometría) no confiar en grants locales huérfanos de nube.
+      if (res.status === 401 || res.status === 403) {
+        return { ok: true, vigente: false };
+      }
+      return { ok: false, error: res.error || 'Error al sincronizar.', vigente: false };
+    }
+    if (res.aviso && !res.vigente) {
+      return { ok: true, vigente: false, aviso: AVISO_FALTA_AUTORIZACION_TURNO_FH };
+    }
+    if (res.vigente && res.entry) {
+      upsertLocal(res.entry);
+      return { ok: true, vigente: true, entry: res.entry };
+    }
+    // Servidor confirma que no hay grant: quita caché local (revocación remota).
+    quitarLocal(usuarioId, sid);
+    return { ok: true, vigente: false };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Error al sincronizar.',
+      vigente: false,
+    };
   }
-  if (!data) return { ok: true, vigente: false };
-  const entry = {
-    clave: claveAutorizacion(data.usuario_id, data.sucursal_id),
-    usuarioId: String(data.usuario_id),
-    sucursal: normalizarCodigoTienda(data.sucursal_id),
-    adminId: String(data.admin_id || ''),
-    adminNombre: String(data.admin_nombre || 'Administrador'),
-    otorgadoEn: new Date(data.otorgado_en).getTime(),
-    expiraEn: new Date(data.expira_en).getTime(),
+}
+
+/** Lista autorizaciones vigentes (panel admin) vía servidor. */
+export async function listarAutorizacionesFueraHorarioVigentes(_supabase, { sucursal = null } = {}) {
+  const { autorizacionTurnoFhActionServidor } = await import('./serverAuth.js');
+  const res = await autorizacionTurnoFhActionServidor('list', {
+    sucursalId: sucursal ? normalizarCodigoTienda(sucursal) : undefined,
+  });
+  if (!res.ok) {
+    return { ok: false, data: [], error: res.error || 'No autorizado.' };
+  }
+  return {
+    ok: true,
+    data: res.data || [],
+    aviso: res.aviso ? AVISO_FALTA_AUTORIZACION_TURNO_FH : null,
   };
-  const next = [...leerAutorizacionesTurnoFueraHorario().filter((a) => a.clave !== entry.clave), entry];
-  escribirAutorizacionesLocal(next);
-  return { ok: true, vigente: true, entry };
 }
 
-/** Lista autorizaciones vigentes (panel admin). */
-export async function listarAutorizacionesFueraHorarioVigentes(supabase, { sucursal = null } = {}) {
-  if (!supabase) return { ok: false, data: [], error: 'Sin conexión.' };
-  const ahoraIso = new Date().toISOString();
-  let q = supabase
-    .from('pos_autorizacion_turno_fh')
-    .select('usuario_id,sucursal_id,admin_id,admin_nombre,otorgado_en,expira_en')
-    .gt('expira_en', ahoraIso)
-    .order('expira_en', { ascending: true });
-  if (sucursal) q = q.eq('sucursal_id', normalizarCodigoTienda(sucursal));
-  const { data, error } = await q;
-  if (error) {
-    if (faltaTablaAuthFh(error)) return { ok: true, data: [], aviso: AVISO_FALTA_AUTORIZACION_TURNO_FH };
-    return { ok: false, data: [], error: error.message };
-  }
-  return { ok: true, data: data || [] };
-}
-
-/** Busca administrador/gerente por PIN en cualquier sucursal (para autorizar fuera de horario). */
+/**
+ * Busca administrador/gerente por PIN (vía resolve-pin con sesión, o grant server).
+ * Para otorgar FH preferir pasar adminPin a otorgarAutorizacionFueraHorario.
+ */
 export async function verificarPinAdministradorGlobal(supabase, pin) {
   if (!supabase) return { ok: false, error: 'Sin conexión a Supabase.' };
   const p = normalizarPinComparacion(pin);
   if (!p) return { ok: false, error: 'Indica el PIN del administrador.' };
 
   const variantes = new Set([p]);
-  // Variantes frecuentes: ceros a la izquierda / sin ceros (seeds y cajas antiguas).
   if (/^\d+$/.test(p)) {
     const sinCeros = p.replace(/^0+/, '') || '0';
     variantes.add(sinCeros);
@@ -205,7 +198,7 @@ export async function verificarPinAdministradorGlobal(supabase, pin) {
         lastError = { message: r.error };
         continue;
       }
-      if (r.user && r.user?.es_admin_principal !== true) {
+      if (r.user) {
         lista = [r.user];
         break;
       }
@@ -222,16 +215,20 @@ export async function verificarPinAdministradorGlobal(supabase, pin) {
     return { ok: false, error: 'PIN incorrecto.' };
   }
 
-  // Incluye roles personalizados con plantilla Administrador/Gerente.
-  const autorizadores = activos.filter((u) => rolPuedeAutorizarFueraHorario(u.rol));
+  const autorizadores = activos.filter(
+    (u) => rolPuedeAutorizarFueraHorario(u.rol) || u.es_admin_principal === true,
+  );
   if (!autorizadores.length) {
     return {
       ok: false,
-      error: 'Solo un administrador o gerente puede autorizar la entrada. Verifica que tu usuario tenga ese rol.',
+      error:
+        'Solo un administrador o gerente puede autorizar la entrada. Verifica que tu usuario tenga ese rol.',
     };
   }
-  // Preferir Administrador (sistema) sobre Gerente si hay varios con el mismo PIN.
-  const admin = autorizadores.find((u) => rolSistemaEfectivo(u.rol) === 'Administrador') || autorizadores[0];
+  const admin =
+    autorizadores.find((u) => u.es_admin_principal === true) ||
+    autorizadores.find((u) => rolSistemaEfectivo(u.rol) === 'Administrador') ||
+    autorizadores[0];
   return { ok: true, user: admin, nombre: admin.nombre };
 }
 
