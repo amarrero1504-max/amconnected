@@ -164,9 +164,6 @@ export async function aprobarExtensionTurnoConPin(supabase, {
   const hrs = roundHoras(horas);
   if (!hrs) return { ok: false, error: 'Elige 2, 4, 6, 8 o 12 horas.' };
 
-  const auth = await verificarPinAdministradorGlobal(supabase, pin);
-  if (!auth.ok) return { ok: false, error: auth.error || 'PIN incorrecto.' };
-
   const { data: sol, error: errSol } = await supabase
     .from(REF_TABLA_SOLICITUD_EXTENSION)
     .select('*')
@@ -185,11 +182,22 @@ export async function aprobarExtensionTurnoConPin(supabase, {
   const entry = await otorgarAutorizacionFueraHorario({
     usuarioId: sol.usuario_id,
     sucursal: sol.sucursal_id,
-    admin: auth.user,
+    adminPin: pin,
     duracionMs,
-    supabase,
   });
-  if (!entry) return { ok: false, error: 'No se pudo otorgar la autorización.' };
+  if (!entry) {
+    return {
+      ok: false,
+      error: 'PIN incorrecto o no se pudo otorgar la autorización (solo admin/gerente).',
+    };
+  }
+  const auth = {
+    ok: true,
+    user: {
+      id: entry.adminId,
+      nombre: entry.adminNombre || 'Administrador',
+    },
+  };
 
   const ahora = new Date().toISOString();
   const { error: errUp } = await supabase

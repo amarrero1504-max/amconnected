@@ -11,10 +11,7 @@ import {
   isoDesdeFechaHoraLocal,
   listarMarcajesEmpleadoDia,
 } from '../lib/asistencias.js';
-import {
-  otorgarAutorizacionFueraHorario,
-  verificarPinAdministradorGlobal,
-} from '../lib/autorizacionTurnoFueraHorario.js';
+import { otorgarAutorizacionFueraHorario } from '../lib/autorizacionTurnoFueraHorario.js';
 import { esFichaAmrAlias } from '../lib/empleadosVisibles.js';
 import { puedeGestionarUsuarios } from '../lib/roles.js';
 import { rangoDesdePreset } from '../lib/consultasInventario.js';
@@ -607,18 +604,16 @@ export default function Checador({ inventario, supabase, sucursal, user, sucursa
     if (!p) return setMsg('Indica el PIN del administrador.');
     setAutorizandoChecador(true);
     setMsg('');
-    const auth = await verificarPinAdministradorGlobal(supabase, p);
-    if (!auth.ok) {
-      setAutorizandoChecador(false);
-      setMsg(auth.error);
-      return;
-    }
-    await otorgarAutorizacionFueraHorario({
+    const entry = await otorgarAutorizacionFueraHorario({
       usuarioId: pendienteChecador.user.id,
       sucursal,
-      admin: auth.user,
-      supabase,
+      adminPin: p,
     });
+    if (!entry) {
+      setAutorizandoChecador(false);
+      setMsg('PIN incorrecto o no se pudo autorizar. Solo admin/gerente.');
+      return;
+    }
     setAutorizandoChecador(false);
     setEmpleado({ id: pendienteChecador.user.id, nombre: pendienteChecador.user.nombre, rol: pendienteChecador.user.rol });
     setPendienteChecador(null);

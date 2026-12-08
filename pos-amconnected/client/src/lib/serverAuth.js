@@ -70,6 +70,36 @@ export async function clientesMaquinasActionServidor(action, body = {}) {
   return { ok: true, cliente: data.cliente || null };
 }
 
+/** Autorización turno fuera de horario (grant/sync/revoke/list) en servidor. */
+export async function autorizacionTurnoFhActionServidor(action, body = {}) {
+  const { res, data } = await postJson('/api/secure/autorizacion-turno-fh', {
+    action,
+    ...body,
+  });
+  if (!res.ok || !data?.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      error: data?.error || 'No autorizado.',
+      vigente: false,
+      entry: null,
+      data: [],
+      aviso: data?.aviso || null,
+    };
+  }
+  return {
+    ok: true,
+    status: res.status,
+    vigente: Boolean(data.vigente),
+    entry: data.entry || null,
+    data: data.data || [],
+    aviso: data.aviso || null,
+    soloLocal: Boolean(data.soloLocal),
+    admin: data.admin || null,
+    error: null,
+  };
+}
+
 /** Guardar/quitar PIN Socio 3B (admin principal). */
 export async function guardarPinAccesoSocioServidor(clienteId, pin) {
   const { res, data } = await postJson('/api/secure/socio-pin', {

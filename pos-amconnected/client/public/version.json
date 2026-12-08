@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "b29a987",
-  "branch": "cursor/pos-amconnected-ct-accept-server-5d3c",
-  "builtAt": "2026-12-08T07:36:28.397Z",
+  "buildId": "bfde6b5",
+  "branch": "cursor/pos-amconnected-turno-authz-server-5d3c",
+  "builtAt": "2026-12-08T13:46:34.480Z",
   "title": "Gráficas con captura manual del auditor",
   "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
@@ -10,11 +10,11 @@
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
-    "Move CT accept/PIN writes to the server and add clientes_maquinas SQL",
+    "Move after-hours turn grants off the anon key to a secure server API",
+    "Move CT PIN accept to server and add clientes_maquinas SQL (#32)",
     "Isolate Socio sessions and move socio CRUD to the server (#31)",
     "Update sucursales tests for white-label MAIN/CEDIS defaults. (#30)",
     "Update version.json after conflict-resolution build",
-    "Resolve main merge; restore principal admin PIN login; drop 3B stores",
-    "Update version.json after CT temporary PIN server build"
+    "Resolve main merge; restore principal admin PIN login; drop 3B stores"
   ]
 }
