@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "npm --prefix ./client install --omit=dev --no-audit --no-fund",
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
     "build:spa": "VITE_BASE_PATH=/app/ npm --prefix ./client run build && node scripts/copy-spa.mjs",
     "build": "npm run build:spa && next build",
