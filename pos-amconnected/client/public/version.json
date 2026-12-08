@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "9423c75",
+  "buildId": "95fe4b3",
   "branch": "cursor/pos-amconnected-ops-secure-9627",
-  "builtAt": "2026-12-08T19:03:44.214Z",
+  "builtAt": "2026-12-08T19:03:47.705Z",
   "title": "CT en proxy + lockdown RH",
   "summary": "La app CT vuelve a leer sus coberturas por proxy. RH y el PIN de cubre turno quedan fuera de la anon key.",
   "changes": [
@@ -11,10 +11,10 @@
     "pos_pin_cubre_turno deny-anon; solo /api/secure/cubre-turno",
     "SESSION_PASSWORD y SERVICE_ROLE obligatorios en producción",
     "Proxy + RLS para vales, préstamos, pagarés y coberturas CT",
+    "Fix CT proxy reads and lock down RH plus cubre-turno PIN",
     "Update client version.json after ops-secure build",
     "Harden pos-amconnected ops: require prod secrets and lock money/cubre tables",
     "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
-    "Update version.json after login soft-fail build",
-    "Fix login blockers for missing optional tables and non-digit PINs"
+    "Update version.json after login soft-fail build"
   ]
 }
