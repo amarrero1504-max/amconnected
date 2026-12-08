@@ -35,6 +35,8 @@ export async function createEmpresa(input: {
   planCodigo: string;
   adminNombre?: string;
   sucursalNombre?: string;
+  /** PIN del administrador principal. Por defecto 3622. */
+  adminPin?: string;
 }): Promise<CreatedEmpresa> {
   await ensureSchema();
 
@@ -71,7 +73,12 @@ export async function createEmpresa(input: {
   const adminNombre = String(input.adminNombre || "Admin").trim().slice(0, 60) || "Admin";
   const sucursalNombre =
     String(input.sucursalNombre || "MAIN").trim().slice(0, 60) || "MAIN";
-  const adminPin = String(randomInt(100000, 999999));
+  // Admin principal de la empresa: PIN conocido por defecto (3622).
+  const requestedPin = String(input.adminPin || "3622").trim();
+  if (!/^\d{3,12}$/.test(requestedPin)) {
+    throw new Error("El PIN del administrador debe ser numérico (3 a 12 dígitos).");
+  }
+  const adminPin = requestedPin;
   const pinHash = await hashPin(adminPin);
 
   const empresaId = randomUUID();

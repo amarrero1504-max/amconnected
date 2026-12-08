@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       planCodigo?: string;
       adminNombre?: string;
       sucursalNombre?: string;
+      adminPin?: string;
     } | null;
 
     await assertSetupAuthorized(body?.setupSecret ?? "");
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       planCodigo: body?.planCodigo ?? "",
       adminNombre: body?.adminNombre,
       sucursalNombre: body?.sucursalNombre,
+      adminPin: body?.adminPin || "3622",
     });
 
     return Response.json(
