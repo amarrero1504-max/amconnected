@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { etiquetaTienda } from '../constants/sucursales.js';
 import { EVENTO_NOTIFICACIONES, EVENTO_NOTIFICACION_DISPOSITIVO } from '../lib/contabilidadNotificaciones.js';
 import { esPrestamoArrendatario } from '../lib/beneficiariosExternos.js';
-import { esAndresMarrero } from '../lib/roles.js';
+import { esPrivilegioNombreLegacy } from '../lib/roles.js';
 import {
   ESTADO_ABB_FJBB,
   ESTADO_DESEMBOLSO,
@@ -81,7 +81,7 @@ export default function AlertaPrestamoOverlay({ supabase, user, sucursal }) {
     }
     if (error) return;
     const sucSesion = String(sucursal || '').toUpperCase();
-    const veTodas = user?.es_admin_principal === true || esAndresMarrero(user) || sucSesion === 'MAIN' || !sucSesion;
+    const veTodas = user?.es_admin_principal === true || esPrivilegioNombreLegacy(user) || sucSesion === 'MAIN' || !sucSesion;
     const lista = (data || []).filter((p) => {
       if (!p || esPrestamoArrendatario(p) || prestamoEstaRecordado(user?.id, p.id)) return false;
       const paso = pasoDe(p, user);

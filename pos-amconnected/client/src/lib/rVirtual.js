@@ -24,22 +24,19 @@ function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
 }
 
-/** Alias histórico AMR / Andrés / Marrero (misma persona). */
+/** Etiqueta de cuenta RT «AMR» (solo display / matching de etiqueta, sin privilegios). */
 export function esUsuarioAmr(nombre) {
-  return nombreCoincidePatrones(nombre, ['amr', 'andres', 'andrés', 'marrero']);
+  return nombreCoincidePatrones(nombre, ['amr']);
 }
 
 /**
  * Quién puede «Generar gasto» sobre una recolección en RC Virtual / Garage / Abarrotes:
- * administrador (incl. principal), gerente, AMR / Andrés.
+ * administrador (incl. principal) o gerente — por rol, no por nombre.
  */
 export function puedeGenerarGastoRecoleccionRcVirtual(userOrNombre) {
   if (userOrNombre == null || userOrNombre === '') return false;
-  if (typeof userOrNombre === 'string') {
-    return esUsuarioAmr(userOrNombre);
-  }
+  if (typeof userOrNombre === 'string') return false;
   if (tienePrivilegiosCompletos(userOrNombre)) return true;
-  if (esUsuarioAmr(userOrNombre.nombre)) return true;
   return normalizarRol(userOrNombre.rol) === 'Gerente';
 }
 
@@ -53,7 +50,7 @@ export const ETIQUETAS_RECOLECTOR_R_VIRTUAL = [
   { etiqueta: 'ABB', patrones: ['abb', 'antonio'] },
   { etiqueta: 'FJBB', patrones: ['fjbb', 'francisco'] },
   { etiqueta: 'JLBB', patrones: ['jlbb', 'jose luis', 'josé luis'] },
-  { etiqueta: 'AMR', patrones: ['amr', 'andres', 'andrés'] },
+  { etiqueta: 'AMR', patrones: ['amr'] },
   { etiqueta: 'Luis Enrique Ozuna', patrones: ['luis enrique'] },
 ];
 

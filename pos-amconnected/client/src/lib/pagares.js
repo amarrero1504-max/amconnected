@@ -41,7 +41,7 @@ export const RECOLECTORES_PAGARE = [
       'luis enrique',
     ],
   },
-  { id: 'amr', etiqueta: 'AMR', patrones: ['amr', 'andres', 'andrés', 'marrero'] },
+  { id: 'amr', etiqueta: 'AMR', patrones: ['amr'] },
   { id: 'abb', etiqueta: 'ABB', patrones: ['abb', 'antonio'] },
   { id: 'jlbb', etiqueta: 'JLBB', patrones: ['jlbb', 'jose luis', 'josé luis'] },
   { id: 'fbbb', etiqueta: 'FBBB', patrones: ['fbbb', 'fjbb', 'francisco'] },

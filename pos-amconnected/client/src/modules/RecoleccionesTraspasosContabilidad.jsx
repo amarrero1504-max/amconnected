@@ -288,10 +288,17 @@ export default function RecoleccionesTraspasosContabilidad({ supabase, user, onV
   const reporteFecha = useMemo(() => reporteRecoleccionTiendaFecha(movimientos), [movimientos]);
 
   const imprimirReporteTienda = () => {
+    const esc = (v) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     const filas = reporteTienda.filas
       .map(
         (f) =>
-          `<tr><td>${f.tienda}</td><td style="text-align:center">${f.count}</td><td style="text-align:right">${fmtMonto(f.recoleccion)}</td><td style="text-align:right">${fmtMonto(f.servicios)}</td><td style="text-align:right">${fmtMonto(f.credito)}</td><td style="text-align:right">${fmtMonto(f.enTransito)}</td><td style="text-align:right">${fmtMonto(f.liquidado)}</td><td style="text-align:right">${fmtMonto(f.porCobrar)}</td><td style="text-align:right">${fmtMonto(f.total)}</td></tr>`,
+          `<tr><td>${esc(f.tienda)}</td><td style="text-align:center">${esc(f.count)}</td><td style="text-align:right">${esc(fmtMonto(f.recoleccion))}</td><td style="text-align:right">${esc(fmtMonto(f.servicios))}</td><td style="text-align:right">${esc(fmtMonto(f.credito))}</td><td style="text-align:right">${esc(fmtMonto(f.enTransito))}</td><td style="text-align:right">${esc(fmtMonto(f.liquidado))}</td><td style="text-align:right">${esc(fmtMonto(f.porCobrar))}</td><td style="text-align:right">${esc(fmtMonto(f.total))}</td></tr>`,
       )
       .join('');
     const t = reporteTienda.totales;
@@ -301,9 +308,9 @@ export default function RecoleccionesTraspasosContabilidad({ supabase, user, onV
       body,body *{font-family:Arial,Helvetica,sans-serif;color:#000!important;font-weight:800!important;font-size:13px;line-height:1.35}
       h2{font-size:18px;font-weight:900} th{font-weight:900;border:1.5px solid #000} td{border:1.5px solid #000;padding:6px}
       </style></head><body style="padding:1rem">
-      <h2>Reporte por tienda</h2><p>${fmtFechaClave(desde)} — ${fmtFechaClave(hasta)}</p>
+      <h2>Reporte por tienda</h2><p>${esc(fmtFechaClave(desde))} — ${esc(fmtFechaClave(hasta))}</p>
       <table cellpadding="6" cellspacing="0" width="100%"><thead><tr><th>Tienda</th><th>Mov.</th><th>Recolección</th><th>Servicios</th><th>Crédito</th><th>Tránsito</th><th>Liquidado</th><th>Por cobrar</th><th>Total</th></tr></thead>
-      <tbody>${filas}<tr><td><b>TOTAL</b></td><td>${t.count}</td><td>${fmtMonto(t.recoleccion)}</td><td>${fmtMonto(t.servicios)}</td><td>${fmtMonto(t.credito)}</td><td>${fmtMonto(t.enTransito)}</td><td>${fmtMonto(t.liquidado)}</td><td>${fmtMonto(t.porCobrar)}</td><td>${fmtMonto(t.total)}</td></tr></tbody></table>
+      <tbody>${filas}<tr><td><b>TOTAL</b></td><td>${esc(t.count)}</td><td>${esc(fmtMonto(t.recoleccion))}</td><td>${esc(fmtMonto(t.servicios))}</td><td>${esc(fmtMonto(t.credito))}</td><td>${esc(fmtMonto(t.enTransito))}</td><td>${esc(fmtMonto(t.liquidado))}</td><td>${esc(fmtMonto(t.porCobrar))}</td><td>${esc(fmtMonto(t.total))}</td></tr></tbody></table>
       <script>window.print()</script></body></html>`);
     win.document.close();
   };

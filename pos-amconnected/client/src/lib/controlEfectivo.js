@@ -322,23 +322,21 @@ export async function crearRepartidor(supabase, { id, nombre, pin }) {
   if (/\s/.test(rid) || !/^rep_[a-z0-9_]+$/.test(rid)) {
     return { ok: false, error: 'ID inválido. Usa solo letras/números (ej. rep_test_user).' };
   }
-  const { error } = await supabase.from('repartidores').insert({ id: rid, nombre: nom, pin: p, activo: true });
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, id: rid };
+  const { repartidoresActionServidor } = await import('./serverAuth.js');
+  const r = await repartidoresActionServidor('insert', { id: rid, nombre: nom, pin: p });
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true, id: r.id || rid };
 }
 
 export async function actualizarRepartidor(supabase, id, { nombre, pin, activo }) {
   if (!id) return { ok: false, error: 'Recolector no válido.' };
-  const patch = {};
-  if (nombre != null) patch.nombre = String(nombre).trim();
   if (pin != null) {
     const p = String(pin).trim();
     if (!/^\d{4}$/.test(p)) return { ok: false, error: 'PIN debe ser 4 dígitos.' };
-    patch.pin = p;
   }
-  if (activo != null) patch.activo = Boolean(activo);
-  const { error } = await supabase.from('repartidores').update(patch).eq('id', id);
-  if (error) return { ok: false, error: error.message };
+  const { repartidoresActionServidor } = await import('./serverAuth.js');
+  const r = await repartidoresActionServidor('update', { id, nombre, pin, activo });
+  if (!r.ok) return { ok: false, error: r.error };
   return { ok: true };
 }
 
@@ -349,19 +347,9 @@ export async function eliminarRepartidor(supabase, id) {
 /** Elimina el recolector de la base si no tiene movimientos en tránsito. */
 export async function eliminarRepartidorPermanente(supabase, id) {
   if (!id) return { ok: false, error: 'Recolector inválido.' };
-  const { count, error: cErr } = await supabase
-    .from('transito_efectivo')
-    .select('id', { count: 'exact', head: true })
-    .eq('repartidor_id', id);
-  if (cErr) return { ok: false, error: cErr.message };
-  if (count > 0) {
-    return {
-      ok: false,
-      error: `No se puede eliminar: tiene ${count} movimiento(s) vinculado(s). Desactívalo en su lugar.`,
-    };
-  }
-  const { error } = await supabase.from('repartidores').delete().eq('id', id);
-  if (error) return { ok: false, error: error.message };
+  const { repartidoresActionServidor } = await import('./serverAuth.js');
+  const r = await repartidoresActionServidor('delete', { id });
+  if (!r.ok) return { ok: false, error: r.error };
   return { ok: true };
 }
 

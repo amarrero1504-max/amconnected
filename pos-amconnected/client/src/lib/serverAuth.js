@@ -190,6 +190,15 @@ export async function deleteUsuarioServidor(id) {
   return { ok: true };
 }
 
+/** CRUD recolectores vía servidor (admin principal). */
+export async function repartidoresActionServidor(action, body = {}) {
+  const { res, data } = await postJson('/api/secure/repartidores', { action, ...body });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.', id: null };
+  }
+  return { ok: true, id: data.id || null };
+}
+
 /** Inserta expediente RH vía servidor (admin principal). */
 export async function insertRhEmpleadoServidor(payload) {
   const { res, data } = await postJson('/api/secure/rh-empleados', {
