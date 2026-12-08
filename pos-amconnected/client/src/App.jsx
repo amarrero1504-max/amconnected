@@ -1075,22 +1075,14 @@ function App() {
     // Mantener flag de “hay PIN” sin leer el valor.
     await refrescarPinCubreTurnoSucursal(supabase, sucursal);
 
-    // PIN Socio 3B: validado en servidor (hash + rate-limit; sin descargar PINs)
+    // PIN Socio 3B: validado en servidor (hash + rate-limit; sin descargar PINs).
+    // Cualquier fallo de sonda de socio NO bloquea el login de empleados/admin.
     const socioPin = await buscarSocioPorPinAcceso(supabase, p);
     if (socioPin.aviso && !socioPin.data) {
       console.warn(socioPin.aviso);
     }
-    // Tabla socios faltante u otro error de socio: no bloquear login de empleados/admin.
-    const socioErr = String(socioPin.error || '').toLowerCase();
-    const socioTablaFalta =
-      socioErr.includes('clientes_maquinas') ||
-      socioErr.includes('schema cache') ||
-      socioErr.includes('does not exist') ||
-      socioErr.includes('pgrst');
-    if (socioPin.error && !socioPin.data && !socioTablaFalta) {
-      alert(socioPin.error);
-      setPin('');
-      return;
+    if (socioPin.error && !socioPin.data && !socioPin.user) {
+      console.warn(socioPin.error);
     }
     if (socioPin.data || socioPin.user) {
       const u = socioPin.user || usuarioSesionDesdeSocio3B(socioPin.data);

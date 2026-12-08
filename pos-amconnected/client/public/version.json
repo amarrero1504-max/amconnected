@@ -1,20 +1,20 @@
 {
   "version": "1.1.0",
-  "buildId": "95fe4b3",
-  "branch": "cursor/pos-amconnected-ops-secure-9627",
-  "builtAt": "2026-12-08T19:03:47.705Z",
-  "title": "CT en proxy + lockdown RH",
-  "summary": "La app CT vuelve a leer sus coberturas por proxy. RH y el PIN de cubre turno quedan fuera de la anon key.",
+  "buildId": "472f874",
+  "branch": "cursor/pos-amconnected-pin-login-lockdown-9627",
+  "builtAt": "2026-12-08T19:17:25.940Z",
+  "title": "Login PIN desbloqueado + lockdown cortes/nómina",
+  "summary": "Las sondas de cubre/socio ya no queman el rate-limit. Entran PINs con pepper legacy. Cortes, gastos y nómina van por proxy.",
   "changes": [
-    "CT móvil: SELECT permitido a sus coberturas y catálogo cubre_turno",
-    "rh_empleados bajo proxy (solo lectura; escrituras por API RH)",
-    "pos_pin_cubre_turno deny-anon; solo /api/secure/cubre-turno",
-    "SESSION_PASSWORD y SERVICE_ROLE obligatorios en producción",
-    "Proxy + RLS para vales, préstamos, pagarés y coberturas CT",
-    "Fix CT proxy reads and lock down RH plus cubre-turno PIN",
-    "Update client version.json after ops-secure build",
-    "Harden pos-amconnected ops: require prod secrets and lock money/cubre tables",
+    "Sondas cubre/socio no suman fallos de login (deja de bloquear la entrada)",
+    "Hashes de PIN aceptan pepper legacy y remigran al actual",
+    "Errores de RLS/service role visibles en vez de «PIN incorrecto»",
+    "Proxy + deny-anon para cortes, gastos evidencia, nómina y asistencias",
+    "Fix PIN login rate-limit probes and lock down cortes/nómina",
+    "Harden pos-amconnected: prod secrets + lockdown money/cubre (#35)",
     "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
-    "Update version.json after login soft-fail build"
+    "Update version.json after login soft-fail build",
+    "Fix login blockers for missing optional tables and non-digit PINs",
+    "Update client version.json after RLS lockdown build"
   ]
 }

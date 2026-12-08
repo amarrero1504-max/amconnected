@@ -6,7 +6,6 @@ import {
   claimLoginAttempt,
   clearLoginFailures,
   loginSourceKey,
-  noteLoginFailure,
 } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -132,11 +131,12 @@ export async function POST(request: Request) {
         .from("pos_pin_cubre_turno")
         .select("sucursal_id, pin, updated_at");
       if (error) {
-        noteLoginFailure(key);
-        return Response.json(
-          { ok: false, coincide: false, error: error.message },
-          { status: 500 },
-        );
+        // Sonda: no sumar fallo ni tumbar el login de empleados.
+        return Response.json({
+          ok: true,
+          coincide: false,
+          error: error.message,
+        });
       }
       const row = elegirFila(data || [], suc);
       const stored = pinLimpio(row?.pin);
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
             break;
           }
         }
-        noteLoginFailure(key);
+        // Sin match de cubre-turno ≠ fallo de login de empleados.
         return Response.json({
           ok: true,
           coincide: false,

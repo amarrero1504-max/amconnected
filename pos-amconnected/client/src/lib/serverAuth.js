@@ -34,18 +34,16 @@ export async function loginSocioPinServidor(pin) {
     };
   }
   if (!res.ok || !data?.ok) {
-    const err = String(data?.error || '');
-    if (/clientes_maquinas|schema cache|does not exist|PGRST205/i.test(err)) {
-      return {
-        ok: true,
-        match: false,
-        aviso: err || 'Falta la tabla clientes_maquinas.',
-        error: null,
-        user: null,
-        cliente: null,
-      };
-    }
-    return { ok: false, match: false, error: data?.error || 'Error de servidor.', user: null, cliente: null };
+    // Sonda de socio: nunca bloquear el login de empleados por errores de servidor/tabla.
+    const err = String(data?.error || 'Error de servidor.');
+    return {
+      ok: true,
+      match: false,
+      aviso: err,
+      error: null,
+      user: null,
+      cliente: null,
+    };
   }
   return {
     ok: true,

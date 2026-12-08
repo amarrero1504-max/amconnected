@@ -117,23 +117,53 @@ function pinPepper(): string {
   throw new Error("SESSION_PASSWORD requerido para hashear PINs.");
 }
 
-/** Hash irreversible del PIN para guardar/buscar (HMAC-SHA256 + pepper). */
+/** Peppers adicionales para migrar hashes antiguos (rotación / legacy). */
+function pinPeppers(): string[] {
+  const primary = pinPepper();
+  const extra: string[] = [];
+  const legacy = process.env.SESSION_PASSWORD_LEGACY?.trim() || "";
+  if (legacy.length >= 16) extra.push(`pin:${legacy}`);
+  // Pepper usado en builds tempranos antes de exigir SESSION_PASSWORD.
+  extra.push("pin:pos-amconnected-dev-pepper");
+  return [primary, ...extra.filter((p) => p !== primary)];
+}
+
+function hashWithPepper(pin: string, pepper: string): string {
+  return createHmac("sha256", pepper).update(String(pin).trim()).digest("hex");
+}
+
+/** Hash irreversible del PIN para guardar/buscar (HMAC-SHA256 + pepper actual). */
 export function hashPin(pin: string): string {
-  return createHmac("sha256", pinPepper()).update(String(pin).trim()).digest("hex");
+  return hashWithPepper(pin, pinPepper());
+}
+
+/** Todos los hashes posibles (pepper actual + legacy) para lookup. */
+export function hashPinCandidates(pin: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const pepper of pinPeppers()) {
+    const h = hashWithPepper(pin, pepper);
+    if (!seen.has(h)) {
+      seen.add(h);
+      out.push(h);
+    }
+  }
+  return out;
 }
 
 export function pinsMatch(stored: string | null | undefined, candidate: string): boolean {
   const a = String(stored || "");
   const b = String(candidate || "");
   if (!a || !b) return false;
-  // Preferir comparar hashes; también acepta legacy en claro solo en memoria.
-  const candHash = hashPin(b);
-  try {
-    if (a.length === candHash.length) {
-      return timingSafeEqual(Buffer.from(a), Buffer.from(candHash));
+  // Preferir comparar hashes (incluye peppers legacy); también acepta plaintext.
+  for (const candHash of hashPinCandidates(b)) {
+    try {
+      if (a.length === candHash.length && timingSafeEqual(Buffer.from(a), Buffer.from(candHash))) {
+        return true;
+      }
+    } catch {
+      /* fall through */
     }
-  } catch {
-    /* fall through */
   }
   // Legacy plaintext en DB: comparar en memoria (no en la query).
   try {
