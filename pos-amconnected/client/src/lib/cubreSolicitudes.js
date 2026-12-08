@@ -158,10 +158,7 @@ export async function liberarHoldsCtVencidos(supabase) {
     if (!Number.isFinite(until) || until > ahora) continue;
     const nextExtras = { ...ex, ct_disponibilidad: 'disponible' };
     delete nextExtras.ct_hold_until;
-    const { error: upErr } = await supabase
-      .from('rh_empleados')
-      .update({ extras: nextExtras, updated_at: new Date().toISOString() })
-      .eq('id', e.id);
+    const { error: upErr } = await (await import('./serverAuth.js')).updateRhEmpleadoServidor(e.id, { extras: nextExtras, updated_at: new Date().toISOString() });
     if (!upErr) liberados += 1;
   }
   // Solicitudes retenidas vencidas → liberada
@@ -381,10 +378,7 @@ export async function setDisponibilidadManualCt(supabase, rhId, disponible, opts
     ct_disponibilidad: disponible ? 'disponible' : 'no_disponible',
   };
   if (disponible) delete next.ct_hold_until;
-  const { error: upErr } = await supabase
-    .from('rh_empleados')
-    .update({ extras: next, updated_at: new Date().toISOString() })
-    .eq('id', rhId);
+  const { error: upErr } = await (await import('./serverAuth.js')).updateRhEmpleadoServidor(rhId, { extras: next, updated_at: new Date().toISOString() });
   if (upErr) return { ok: false, error: upErr.message };
   return { ok: true };
 }
@@ -421,10 +415,7 @@ export async function liberarDisponibilidadTrasCumplirCt(supabase, rhId) {
   if (!prev) return { ok: true, skipped: 'no_encontrado' };
   const calc = extrasTrasLiberarCumplirCt(extrasCt(prev));
   if (!calc.changed) return { ok: true, skipped: calc.skipped };
-  const { error: upErr } = await supabase
-    .from('rh_empleados')
-    .update({ extras: calc.extras, updated_at: new Date().toISOString() })
-    .eq('id', rhId);
+  const { error: upErr } = await (await import('./serverAuth.js')).updateRhEmpleadoServidor(rhId, { extras: calc.extras, updated_at: new Date().toISOString() });
   if (upErr) return { ok: false, error: upErr.message };
   return { ok: true };
 }
@@ -1053,17 +1044,14 @@ export async function marcarNoShowCt(supabase, solicitudId, opts = {}) {
       .maybeSingle();
     if (emp) {
       const ex = extrasCt(emp);
-      await supabase
-        .from('rh_empleados')
-        .update({
+      await (await import('./serverAuth.js')).updateRhEmpleadoServidor(emp.id, {
           extras: {
             ...ex,
             ct_disponibilidad: 'no_disponible',
             ct_hold_until: holdUntil,
           },
           updated_at: ahora,
-        })
-        .eq('id', emp.id);
+        });
     }
   }
 

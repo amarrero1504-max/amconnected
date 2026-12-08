@@ -210,10 +210,7 @@ export async function sincronizarBloqueoAceptacionCt(supabase, ctRhId) {
 
   if (!cambio) return { ok: true, cambio: false, bloqueado: Boolean(next.ct_acceso_app_bloqueado), resumen };
 
-  const { error: upErr } = await supabase
-    .from('rh_empleados')
-    .update({ extras: next, updated_at: ahora })
-    .eq('id', ctRhId);
+  const { error: upErr } = await (await import('./serverAuth.js')).updateRhEmpleadoServidor(ctRhId, { extras: next, updated_at: ahora });
   if (upErr) return { ok: false, error: upErr.message, resumen };
 
   return {
@@ -254,10 +251,7 @@ export async function desbloquearAccesoAppCt(supabase, rhId, opts = {}) {
   delete next.ct_acceso_app_bloqueado_at;
   delete next.ct_acceso_app_bloqueado_motivo;
 
-  const { error: upErr } = await supabase
-    .from('rh_empleados')
-    .update({ extras: next, updated_at: ahora })
-    .eq('id', rhId);
+  const { error: upErr } = await (await import('./serverAuth.js')).updateRhEmpleadoServidor(rhId, { extras: next, updated_at: ahora });
   if (upErr) return { ok: false, error: upErr.message };
   return { ok: true, extras: next };
 }

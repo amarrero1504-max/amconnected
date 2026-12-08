@@ -794,15 +794,13 @@ export default function Configuracion({
   const asignarTurnoUsuario = async (userId, turnoId) => {
     if (!puedeAsignarTurnoEmpleados) return alert('Solo el administrador puede cambiar el turno de un empleado.');
     if (!supabase) return alert('Conecta Supabase para asignar turnos a empleados.');
-    const { error } = await supabase
-      .from('usuarios')
-      .update({ turno_id: turnoId || null, turno_horario: null })
-      .eq('id', userId);
-    if (error) {
-      if (String(error.message).includes('turno_id') || String(error.message).includes('turno_horario')) {
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const up = await updateUsuarioServidor(userId, { turno_id: turnoId || null, turno_horario: null });
+    if (!up.ok) {
+      if (String(up.error || '').includes('turno_id') || String(up.error || '').includes('turno_horario')) {
         return alert('Ejecuta supabase/fix_turnos_seguridad.sql en Supabase (columnas turno_id y turno_horario).');
       }
-      return alert(error.message);
+      return alert(up.error);
     }
     cargarUsuariosTurno();
   };
@@ -820,12 +818,13 @@ export default function Configuracion({
       Object.keys(turno_horario.dias).length > 0
         ? { turno_horario, turno_id: null }
         : { turno_horario: null, turno_id: null };
-    const { error } = await supabase.from('usuarios').update(payload).eq('id', user.id);
-    if (error) {
-      if (String(error.message).includes('turno_horario')) {
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const up = await updateUsuarioServidor(user.id, payload);
+    if (!up.ok) {
+      if (String(up.error || '').includes('turno_horario')) {
         return alert('Ejecuta supabase/fix_turnos.sql para agregar turno_horario (jsonb).');
       }
-      return alert(error.message);
+      return alert(up.error);
     }
     cargarUsuariosTurno();
   };
@@ -833,25 +832,26 @@ export default function Configuracion({
   const asignarPatronRotacion = async (user, patronId) => {
     if (!puedeAsignarTurnoEmpleados) return alert('Solo el administrador puede cambiar el turno de un empleado.');
     if (!supabase) return alert('Conecta Supabase para asignar turnos a empleados.');
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
     if (!patronId) {
-      const { error } = await supabase.from('usuarios').update({ turno_horario: null, turno_id: null }).eq('id', user.id);
-      if (error) return alert(error.message);
+      const up = await updateUsuarioServidor(user.id, { turno_horario: null, turno_id: null });
+      if (!up.ok) return alert(up.error);
       cargarUsuariosTurno();
       return;
     }
     if (patronId === 'manual') {
-      const { error } = await supabase
-        .from('usuarios')
-        .update({ turno_horario: { tipo: 'personalizado', subtipo: 'rotacion_3', dias: {} }, turno_id: null })
-        .eq('id', user.id);
-      if (error) return alert(error.message);
+      const up = await updateUsuarioServidor(user.id, {
+        turno_horario: { tipo: 'personalizado', subtipo: 'rotacion_3', dias: {} },
+        turno_id: null,
+      });
+      if (!up.ok) return alert(up.error);
       cargarUsuariosTurno();
       return;
     }
     const turno_horario = horarioDesdePatronRotacion(patronId);
     if (!turno_horario) return;
-    const { error } = await supabase.from('usuarios').update({ turno_horario, turno_id: null }).eq('id', user.id);
-    if (error) return alert(error.message);
+    const up = await updateUsuarioServidor(user.id, { turno_horario, turno_id: null });
+    if (!up.ok) return alert(up.error);
     cargarUsuariosTurno();
   };
 

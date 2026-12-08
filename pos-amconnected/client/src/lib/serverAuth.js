@@ -190,6 +190,37 @@ export async function deleteUsuarioServidor(id) {
   return { ok: true };
 }
 
+/** Inserta expediente RH vía servidor (admin principal). */
+export async function insertRhEmpleadoServidor(payload) {
+  const { res, data } = await postJson('/api/secure/rh-empleados', {
+    action: 'insert',
+    payload,
+  });
+  if (!res.ok || !data?.ok) {
+    return {
+      data: null,
+      error: { message: data?.error || 'No autorizado.', code: data?.code },
+    };
+  }
+  return { data: data.empleado || null, error: null };
+}
+
+/** Actualiza expediente RH vía servidor (admin principal). */
+export async function updateRhEmpleadoServidor(id, patch) {
+  const { res, data } = await postJson('/api/secure/rh-empleados', {
+    action: 'update',
+    id,
+    patch,
+  });
+  if (!res.ok || !data?.ok) {
+    return {
+      data: null,
+      error: { message: data?.error || 'No autorizado.', code: data?.code },
+    };
+  }
+  return { data: data.empleado || null, error: null };
+}
+
 export async function loginRepartidorPinServidor(pin) {
   const { res, data } = await postJson('/api/auth/repartidor-pin', {
     pin: String(pin || '').trim(),
