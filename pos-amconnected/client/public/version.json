@@ -1,20 +1,20 @@
 {
   "version": "1.1.0",
-  "buildId": "7486aa0",
-  "branch": "cursor/pos-amconnected-rls-lockdown-5d3c",
-  "builtAt": "2026-12-08T14:47:00.058Z",
-  "title": "Gráficas con captura manual del auditor",
-  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "buildId": "4e6ee73",
+  "branch": "cursor/pos-amconnected-ops-secure-9627",
+  "builtAt": "2026-12-08T18:41:57.338Z",
+  "title": "Sesión dura y más tablas bajo proxy",
+  "summary": "Producción exige SESSION_PASSWORD y SERVICE_ROLE. Vales, préstamos, coberturas CT y pagarés ya no pasan por la anon key.",
   "changes": [
-    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
-    "Pareto entre sucursales por faltante capturado",
-    "Por tienda: cada captura guardada como columna",
-    "Ya no se mezclan faltantes del conteo del sistema",
+    "SESSION_PASSWORD y SERVICE_ROLE obligatorios en producción",
+    "Proxy + RLS deny-anon para vales, préstamos, pagarés y coberturas CT",
+    "README y .env.example de arranque",
+    "npm test con smoke de allowlist segura",
+    "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
+    "Update version.json after login soft-fail build",
     "Fix login blockers for missing optional tables and non-digit PINs",
     "Update client version.json after RLS lockdown build",
     "Lock down sensitive Supabase tables behind RLS and a session proxy",
-    "Move after-hours turn authorization grants to the server (#33)",
-    "Update client version.json after turno authz server build",
-    "Move after-hours turn grants off the anon key to a secure server API"
+    "Move after-hours turn authorization grants to the server (#33)"
   ]
 }

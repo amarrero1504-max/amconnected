@@ -18,6 +18,13 @@ const ALLOWED_TABLES = new Set([
   "transito_efectivo",
   "contabilidad_notificaciones",
   "pos_autorizacion_turno_fh",
+  "pos_cubre_solicitudes",
+  "rh_recontratacion_pins",
+  "prestamos",
+  "prestamos_interarea",
+  "vales",
+  "pagares",
+  "fondo_prestamos_mov",
 ]);
 
 /** Escrituras a estas tablas van por rutas /api/secure/* dedicadas (admin principal). */
@@ -158,6 +165,11 @@ function stripWritePayload(table: string, values: unknown): unknown {
   }
   if (table === "repartidores") {
     delete out.pin;
+  }
+  // PIN temporal de CT solo lo genera /api/secure/cubre-solicitudes.
+  // El proxy sí permite limpiarlo (null) al cancelar desde el POS.
+  if (table === "pos_cubre_solicitudes" && out.pin_temporal != null) {
+    delete out.pin_temporal;
   }
   return out;
 }

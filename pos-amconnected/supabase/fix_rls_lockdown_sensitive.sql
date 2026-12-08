@@ -1,6 +1,7 @@
 -- Bloquea acceso directo con la anon key a tablas sensibles.
 -- El host Next usa SUPABASE_SERVICE_ROLE_KEY (bypassa RLS).
 -- Policies explícitas DENY para anon/authenticated (revisión de seguridad).
+-- Ampliar con: fix_rls_lockdown_money_cubre.sql (vales, préstamos, coberturas CT).
 
 -- Socios
 alter table if exists public.clientes_maquinas enable row level security;
