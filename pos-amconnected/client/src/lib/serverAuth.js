@@ -35,6 +35,29 @@ export async function loginSocioPinServidor(pin) {
   };
 }
 
+/** Mutaciones coberturas CT (solicitar / aceptar / rechazar) en servidor. */
+export async function cubreSolicitudesActionServidor(action, body = {}) {
+  const { res, data } = await postJson('/api/secure/cubre-solicitudes', {
+    action,
+    ...body,
+  });
+  if (!res.ok || !data?.ok) {
+    return {
+      ok: false,
+      error: data?.error || 'No autorizado.',
+      solicitud: null,
+      pin: null,
+      mensaje: null,
+    };
+  }
+  return {
+    ok: true,
+    solicitud: data.solicitud || null,
+    pin: data.pin || null,
+    mensaje: data.mensaje || null,
+  };
+}
+
 /** CRUD socios (clientes_maquinas) vía servidor — admin principal. */
 export async function clientesMaquinasActionServidor(action, body = {}) {
   const { res, data } = await postJson('/api/secure/clientes-maquinas', {

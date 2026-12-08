@@ -156,9 +156,13 @@ export async function POST(request: Request) {
       await setSession({
         userId,
         nombre: usuario.nombre,
-        rol: usuario.rol,
+        rol: "Cajero",
         sucursalId: usuario.sucursal_id,
         esAdminPrincipal: false,
+        kind: "ct_temp",
+        ctRhId: resolved.solicitud.ct_rh_id
+          ? String(resolved.solicitud.ct_rh_id)
+          : null,
       });
     }
 

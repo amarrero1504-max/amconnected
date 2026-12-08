@@ -5,7 +5,7 @@ import { sealData, unsealData } from "iron-session";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { isSessionRevoked, revokeSession } from "@/lib/rate-limit";
 
-export type PosAmcSessionKind = "usuario" | "socio";
+export type PosAmcSessionKind = "usuario" | "socio" | "ct" | "ct_temp";
 
 export type PosAmcSession = {
   userId: string;
@@ -13,15 +13,16 @@ export type PosAmcSession = {
   rol: string;
   sucursalId: string | null;
   esAdminPrincipal?: boolean;
-  /** socio = login por PIN de clientes_maquinas; no revalidar contra usuarios. */
+  /** socio / ct / ct_temp: no revalidar contra usuarios ni elevar privilegios. */
   kind?: PosAmcSessionKind;
   socioId?: string | null;
+  ctRhId?: string | null;
   jti: string;
   issuedAt: number;
 };
 
 const COOKIE = "pos_amc_session";
-const TTL_SEC = 60 * 60 * 4; // 4h (más corto; se revalida rol/activo en cada request)
+const TTL_SEC = 60 * 60 * 4;
 
 type G = typeof globalThis & { __posAmcSessionPassword?: string };
 
@@ -41,6 +42,27 @@ export function esSesionSocio(
   return String(session.userId || "").startsWith("socio-");
 }
 
+export function esSesionCt(
+  session: PosAmcSession | null | undefined,
+): boolean {
+  if (!session) return false;
+  if (session.kind === "ct" || session.kind === "ct_temp") return true;
+  const id = String(session.userId || "");
+  return id.startsWith("ct-") || id.startsWith("ct-temp-") || id.startsWith("ct-sol-");
+}
+
+function inferKind(
+  session: Omit<PosAmcSession, "jti" | "issuedAt"> &
+    Partial<Pick<PosAmcSession, "jti" | "issuedAt">>,
+): PosAmcSessionKind {
+  if (session.kind) return session.kind;
+  const id = String(session.userId || "");
+  if (id.startsWith("socio-")) return "socio";
+  if (id.startsWith("ct-temp-") || id.startsWith("ct-sol-")) return "ct_temp";
+  if (id.startsWith("ct-")) return "ct";
+  return "usuario";
+}
+
 export async function getSession(): Promise<PosAmcSession | null> {
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw) return null;
@@ -54,12 +76,11 @@ export async function getSession(): Promise<PosAmcSession | null> {
   }
 }
 
-/** Sesión + revalidación de activo/rol en Supabase (revoca si cambió). */
+/** Sesión + revalidación (sin elevar privilegios de socio/CT). */
 export async function getVerifiedSession(): Promise<PosAmcSession | null> {
   const session = await getSession();
   if (!session) return null;
 
-  // Socio: nunca heredar rol/es_admin_principal de usuarios.usuario_id.
   if (esSesionSocio(session)) {
     try {
       const sb = getSupabaseServer();
@@ -75,11 +96,23 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         .select("id, nombre, activo")
         .eq("id", socioId)
         .maybeSingle();
-      if (error || !data || data.activo === false) {
+      if (error) {
+        const msg = String(error.message || "").toLowerCase();
+        if (
+          error.code === "42P01" ||
+          msg.includes("clientes_maquinas") ||
+          msg.includes("schema cache")
+        ) {
+          await clearSession();
+          return null;
+        }
         await clearSession();
         return null;
       }
-      // Rol fijo Cliente; nunca elevar privilegios.
+      if (!data || data.activo === false) {
+        await clearSession();
+        return null;
+      }
       const locked: PosAmcSession = {
         ...session,
         kind: "socio",
@@ -89,6 +122,7 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         rol: "Cliente",
         sucursalId: "MAIN",
         esAdminPrincipal: false,
+        ctRhId: null,
       };
       if (
         locked.rol !== session.rol ||
@@ -108,6 +142,32 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         esAdminPrincipal: false,
       };
     }
+  }
+
+  if (esSesionCt(session)) {
+    const kind: PosAmcSessionKind =
+      session.kind === "ct_temp" ||
+      String(session.userId || "").startsWith("ct-temp-") ||
+      String(session.userId || "").startsWith("ct-sol-")
+        ? "ct_temp"
+        : "ct";
+    const locked: PosAmcSession = {
+      ...session,
+      kind,
+      rol: "Cajero",
+      esAdminPrincipal: false,
+      socioId: null,
+      ctRhId: session.ctRhId || null,
+    };
+    if (
+      locked.rol !== session.rol ||
+      Boolean(session.esAdminPrincipal) ||
+      session.kind !== kind
+    ) {
+      await setSession(locked);
+      return locked;
+    }
+    return locked;
   }
 
   try {
@@ -134,6 +194,8 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         rol,
         sucursalId: data.sucursal_id ? String(data.sucursal_id) : null,
         esAdminPrincipal,
+        socioId: null,
+        ctRhId: null,
       };
       await setSession(fresh);
       return fresh;
@@ -148,17 +210,23 @@ export async function setSession(
   session: Omit<PosAmcSession, "jti" | "issuedAt"> &
     Partial<Pick<PosAmcSession, "jti" | "issuedAt">>,
 ): Promise<PosAmcSession> {
-  const kind: PosAmcSessionKind =
-    session.kind ||
-    (String(session.userId || "").startsWith("socio-") ? "socio" : "usuario");
+  const kind = inferKind(session);
   const full: PosAmcSession = {
     userId: session.userId,
     nombre: session.nombre,
-    rol: kind === "socio" ? "Cliente" : session.rol,
+    rol:
+      kind === "socio"
+        ? "Cliente"
+        : kind === "ct" || kind === "ct_temp"
+          ? "Cajero"
+          : session.rol,
     sucursalId: session.sucursalId,
-    esAdminPrincipal: kind === "socio" ? false : Boolean(session.esAdminPrincipal),
+    esAdminPrincipal:
+      kind === "usuario" ? Boolean(session.esAdminPrincipal) : false,
     kind,
     socioId: kind === "socio" ? session.socioId || null : null,
+    ctRhId:
+      kind === "ct" || kind === "ct_temp" ? session.ctRhId || null : null,
     jti: session.jti || randomUUID(),
     issuedAt: session.issuedAt || Date.now(),
   };

@@ -1,4 +1,5 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
+import { setSession } from "@/lib/session";
 import {
   assertPinShape,
   claimLoginAttempt,
@@ -168,7 +169,7 @@ export async function POST(request: Request) {
 
     clearLoginFailures(key);
     const usuario = {
-      id: null,
+      id: `ct-${emp.id}`,
       rh_id: emp.id,
       nombre: nombreCt(emp) || "Cubre turno",
       telefono: String(emp.telefono || "").replace(/\D/g, ""),
@@ -180,6 +181,16 @@ export async function POST(request: Request) {
       ctPinMovil: true,
       dispositivo_id: ex.ct_dispositivo_id || deviceId || null,
     };
+
+    await setSession({
+      userId: String(usuario.id),
+      nombre: String(usuario.nombre),
+      rol: "Cajero",
+      sucursalId: String(usuario.sucursal_id || "MAIN"),
+      esAdminPrincipal: false,
+      kind: "ct",
+      ctRhId: String(emp.id),
+    });
 
     return Response.json({
       ok: true,

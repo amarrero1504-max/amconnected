@@ -80,6 +80,27 @@ function sumarDiasYmd(ymd: string, dias: number): string {
   return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
 }
 
+/** Ventana del PIN temporal: desde 00:00 del día → fin de turno + gracia (Sonora). */
+export function ventanaPinParaFecha(
+  fechaYmd: string,
+  turnoId?: string | null,
+  turnoEtiqueta?: string | null,
+): {
+  pin_valido_desde: string;
+  pin_valido_hasta: string;
+  turno_id: string | null;
+} {
+  const base = normalizarFechaYmd(fechaYmd);
+  const desde = new Date(`${base}T00:00:00${TZ}`);
+  const finTurno = estimarFinTurnoCt(base, turnoId, turnoEtiqueta);
+  const hasta = new Date(finTurno.getTime() + GRACIA_MIN * 60 * 1000);
+  return {
+    pin_valido_desde: desde.toISOString(),
+    pin_valido_hasta: hasta.toISOString(),
+    turno_id: turnoId || null,
+  };
+}
+
 export function estimarFinTurnoCt(
   fechaYmd: string,
   turnoId?: string | null,
