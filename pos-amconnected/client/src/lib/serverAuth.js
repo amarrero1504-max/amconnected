@@ -35,6 +35,18 @@ export async function loginSocioPinServidor(pin) {
   };
 }
 
+/** CRUD socios (clientes_maquinas) vía servidor — admin principal. */
+export async function clientesMaquinasActionServidor(action, body = {}) {
+  const { res, data } = await postJson('/api/secure/clientes-maquinas', {
+    action,
+    ...body,
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.', cliente: null };
+  }
+  return { ok: true, cliente: data.cliente || null };
+}
+
 /** Guardar/quitar PIN Socio 3B (admin principal). */
 export async function guardarPinAccesoSocioServidor(clienteId, pin) {
   const { res, data } = await postJson('/api/secure/socio-pin', {

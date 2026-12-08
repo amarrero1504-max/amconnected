@@ -114,24 +114,29 @@ export async function POST(request: Request) {
 
     clearLoginFailures(key);
     const cliente = stripSocio(hit);
+    // Nunca usar clientes_maquinas.usuario_id como session.userId:
+    // getVerifiedSession reescribiría el rol desde usuarios (escalada a admin).
+    const socioId = String(hit.id);
     const user = {
-      id: hit.usuario_id || `socio-${hit.id}`,
+      id: `socio-${socioId}`,
       nombre: hit.nombre || "Socio 3B",
       rol: "Cliente",
       sucursal_id: "MAIN",
       activo: true,
       tipo_empleado: "socio_3b",
       socio_3b: true,
-      socio_3b_id: hit.id,
+      socio_3b_id: socioId,
       excluir_nomina: true,
     };
 
     await setSession({
       userId: String(user.id),
       nombre: String(user.nombre),
-      rol: String(user.rol),
+      rol: "Cliente",
       sucursalId: "MAIN",
       esAdminPrincipal: false,
+      kind: "socio",
+      socioId,
     });
 
     return Response.json({
