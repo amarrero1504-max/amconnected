@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "cc5711a",
+  "buildId": "a733115",
   "branch": "cursor/pos-amconnected-fix-api-key-login-9627",
-  "builtAt": "2026-12-08T19:21:57.574Z",
+  "builtAt": "2026-12-08T19:22:00.988Z",
   "title": "Diagnóstico de API key + login sin cliente",
   "summary": "Si Supabase responde Invalid API key, el mensaje indica qué secreto revisar. La presencia opcional ya no tapa el login.",
   "changes": [
@@ -10,11 +10,11 @@
     "Mensaje claro cuando SERVICE_ROLE / ANON / URL están mal",
     "Presencia: Invalid API key o tabla faltante no muestran aviso rojo",
     "Endpoint /api/salud-supabase para diagnosticar secretos",
+    "Clarify Invalid API key on login and soft-fail optional presence",
     "Fix PIN login blockers + lockdown cortes/nómina (#36)",
     "Harden pos-amconnected: prod secrets + lockdown money/cubre (#35)",
     "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
     "Update version.json after login soft-fail build",
-    "Fix login blockers for missing optional tables and non-digit PINs",
-    "Update client version.json after RLS lockdown build"
+    "Fix login blockers for missing optional tables and non-digit PINs"
   ]
 }
