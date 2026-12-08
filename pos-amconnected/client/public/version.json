@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "22785ff",
-  "branch": "cursor/pos-amconnected-rh-server-writes-5d3c",
-  "builtAt": "2026-12-08T06:59:12.158Z",
+  "buildId": "692ecd9",
+  "branch": "cursor/pos-amconnected-remove-name-backdoor-5d3c",
+  "builtAt": "2026-12-08T07:05:00.817Z",
   "title": "Gráficas con captura manual del auditor",
   "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
@@ -10,11 +10,11 @@
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
-    "Move RH and privileged usuario writes behind principal-admin APIs",
+    "Remove name-based principal backdoor and escape liquidation print HTML",
+    "Move RH and privileged user writes to principal-admin APIs (#23)",
     "Move cover-team mobile PIN checks to the server. (#21)",
+    "Update client version.json from SPA build",
     "Fix pos-amconnected publish build by installing the SPA client. (#20)",
-    "Clarify admin PIN reset UX and add regenerar from admin panel. (#19)",
-    "Remove hardcoded admin PIN from multiempresa create and reset. (#18)",
-    "Fix multiempresa admin login: default principal PIN 3622. (#17)"
+    "Fix pos-amconnected publish build by installing the SPA client"
   ]
 }
