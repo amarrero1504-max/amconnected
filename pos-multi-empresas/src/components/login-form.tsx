@@ -266,8 +266,10 @@ export function LoginForm({
       {showReset ? (
         <form onSubmit={onReset} className="login-reset">
           <p className="muted login-hint-sm">
-            Usa <code>SETUP_SECRET</code>. Genera un PIN nuevo para el cajero de
-            la cadena de la tienda elegida.
+            Para <strong>{seleccionada?.empresaNombre ?? "esta empresa"}</strong>:
+            escribe tu <code>SETUP_SECRET</code> (la misma del panel admin). Se
+            genera un PIN nuevo para el <strong>administrador</strong> y se
+            muestra una sola vez abajo.
           </p>
           {needsSetupSecret ? (
             <label className="login-field muted">
@@ -288,20 +290,24 @@ export function LoginForm({
             className="primary login-btn-block"
             disabled={
               pending ||
+              !seleccionada ||
               (needsSetupSecret && setupSecret.trim().length < 16)
             }
           >
-            {pending ? "Reseteando…" : "Generar PIN nuevo"}
+            {pending ? "Reseteando…" : "Generar PIN de admin"}
           </button>
         </form>
       ) : null}
 
       {resetResult ? (
         <div className="hints">
-          <p className="flash">PIN nuevo (guárdalo; solo se muestra ahora):</p>
+          <p className="flash">
+            Guarda este PIN y úsalo ya en el campo de arriba (solo se muestra
+            ahora):
+          </p>
           <p>
             <strong>{resetResult.empresa}</strong> — {resetResult.cajero} · PIN{" "}
-            <code>{resetResult.pin}</code>
+            <code style={{ fontSize: "1.25rem" }}>{resetResult.pin}</code>
           </p>
         </div>
       ) : null}
