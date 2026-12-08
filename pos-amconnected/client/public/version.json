@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "327dce5",
-  "branch": "cursor/pos-amconnected-remove-name-backdoor-5d3c",
-  "builtAt": "2026-12-08T07:08:10.156Z",
+  "buildId": "e8545f1",
+  "branch": "cursor/pos-amconnected-publish-harden-5d3c",
+  "builtAt": "2026-12-08T07:09:26.963Z",
   "title": "Gráficas con captura manual del auditor",
   "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
@@ -10,9 +10,9 @@
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
+    "Update client version.json after security harden build",
     "Harden remaining publish blockers: repartidores API, XSS, no name privileges",
-    "Update client version.json after backdoor removal build",
-    "Remove name-based principal backdoor and escape liquidation print HTML",
+    "Remove name-based admin backdoor and fix liquidation XSS (#24)",
     "Move RH and privileged user writes to principal-admin APIs (#23)",
     "Move cover-team mobile PIN checks to the server. (#21)",
     "Update client version.json from SPA build"
