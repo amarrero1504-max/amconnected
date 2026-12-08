@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="28" fill="#e8eef5"/>
+  <rect x="28" y="28" width="200" height="200" rx="18" fill="none" stroke="#9aa4b2" stroke-width="6" stroke-dasharray="14 10"/>
+  <text x="128" y="128" text-anchor="middle" dominant-baseline="middle" fill="#5b6573" font-family="system-ui,sans-serif" font-size="22" font-weight="700">pon tu logo aqui</text>
+</svg>

@@ -161,42 +161,44 @@ async function limpiarDuplicadosPinCubre(supabase, sucursalCanon, pinCanon) {
       (r) => normalizarCodigoTienda(r.sucursal_id) === suc && String(r.sucursal_id) !== suc,
     );
     for (const d of dupes) {
-      await supabase.from('pos_pin_cubre_turno').delete().eq('sucursal_id', d.sucursal_id);
+      try {
+        const { deletePinCubreTurnoServidor } = await import('./serverAuth.js');
+        await deletePinCubreTurnoServidor(d.sucursal_id);
+      } catch {
+        /* ignore */
+      }
     }
     // Asegura fila canónica con el PIN vigente (por si solo existía la variante).
     if (dupes.length && pinCanon != null) {
-      await supabase.from('pos_pin_cubre_turno').upsert({
-        sucursal_id: suc,
-        pin: pinLimpio(pinCanon),
-        updated_at: new Date().toISOString(),
-      });
+      try {
+        const { upsertPinCubreTurnoServidor } = await import('./serverAuth.js');
+        await upsertPinCubreTurnoServidor(suc, pinLimpio(pinCanon));
+      } catch {
+        /* ignore */
+      }
     }
   } catch {
     /* ignore */
   }
 }
 
-/** Sube el PIN de una sucursal a Supabase. */
+/** Sube el PIN de una sucursal vía API server (solo admin con sesión). */
 export async function subirPinCubreTurnoANube(supabase, sucursal, pin) {
-  if (!supabase) return { ok: false, error: 'Sin Supabase.' };
   const suc = normalizarCodigoTienda(sucursal);
   if (!suc) return { ok: false, error: 'Sucursal no válida.' };
   const p = pinLimpio(pin);
-  const updated_at = new Date().toISOString();
-  const { error } = await supabase.from('pos_pin_cubre_turno').upsert({
-    sucursal_id: suc,
-    pin: p,
-    updated_at,
-  });
-  if (error) {
-    if (faltaTabla(error)) {
-      return { ok: false, aviso: AVISO_SIN_TABLA_PIN_CUBRE, sinTabla: true, error: error.message };
-    }
-    return { ok: false, error: error.message };
+  try {
+    const { upsertPinCubreTurnoServidor } = await import('./serverAuth.js');
+    const r = await upsertPinCubreTurnoServidor(suc, p);
+    if (!r.ok) return { ok: false, error: r.error || 'No autorizado.' };
+    marcarPinCubreTurnoActivo(suc, Boolean(p));
+    return { ok: true, updated_at: new Date().toISOString(), pin: p, sucursal_id: suc };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo guardar el PIN.',
+    };
   }
-  await limpiarDuplicadosPinCubre(supabase, suc, p);
-  marcarPinCubreTurnoActivo(suc, Boolean(p));
-  return { ok: true, updated_at, pin: p, sucursal_id: suc };
 }
 
 /** True si el PIN coincide con el de cubre turno de esa sucursal. */

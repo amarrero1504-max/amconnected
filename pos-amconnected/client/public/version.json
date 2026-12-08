@@ -1,0 +1,20 @@
+{
+  "version": "1.1.0",
+  "buildId": "4406ecd",
+  "branch": "cursor/pos-amconnected-secure-5d3c",
+  "builtAt": "2026-12-08T05:52:55.901Z",
+  "title": "Gráficas con captura manual del auditor",
+  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "changes": [
+    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
+    "Pareto entre sucursales por faltante capturado",
+    "Por tienda: cada captura guardada como columna",
+    "Ya no se mezclan faltantes del conteo del sistema",
+    "chore(pos-amconnected): rebuild SPA tras hardening de auth",
+    "fix(pos-amconnected): resolve-pin siempre con sesión + rate-limit login",
+    "feat(pos-amconnected): host seguro con login y ops admin en servidor",
+    "chore(pos): actualiza version.json del clone",
+    "chore(pos): agrega scripts reales del POS 3B",
+    "chore(pos): agrega carpeta electron del POS 3B"
+  ]
+}

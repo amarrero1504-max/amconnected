@@ -198,21 +198,19 @@ export async function verificarPinAdministradorGlobal(supabase, pin) {
   let lista = [];
   let lastError = null;
   for (const candidato of variantes) {
-    const { data, error } = await supabase.from('usuarios').select('*').eq('pin', candidato);
-    if (error) {
-      lastError = error;
-      continue;
-    }
-    const hits = (data || []).filter((u) => usuarioEstaActivo(u) && u?.es_admin_principal !== true);
-    if (hits.length) {
-      lista = hits;
-      break;
-    }
-    // Conservar inactivos solo si no hay activos en ninguna variante.
-    // La cuenta oculta del administrador principal no entra por PIN.
-    if (!lista.length) {
-      const visibles = (data || []).filter((u) => u?.es_admin_principal !== true);
-      if (visibles.length) lista = visibles;
+    try {
+      const { resolverPinServidor } = await import('./serverAuth.js');
+      const r = await resolverPinServidor(candidato, 'MAIN');
+      if (r.error && !r.user) {
+        lastError = { message: r.error };
+        continue;
+      }
+      if (r.user && r.user?.es_admin_principal !== true) {
+        lista = [r.user];
+        break;
+      }
+    } catch (error) {
+      lastError = { message: error instanceof Error ? error.message : 'Error' };
     }
   }
 

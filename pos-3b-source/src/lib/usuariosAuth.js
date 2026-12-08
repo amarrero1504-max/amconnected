@@ -123,95 +123,38 @@ function errorFilasAmbiguas(error) {
  *   (el administrador corrige sus entradas y salidas).
  */
 export async function buscarUsuarioPorPinYSucursal(supabase, pin, sucursalActiva, opts = {}) {
-  if (!supabase) return { user: null, error: 'Sin conexión a Supabase.' };
+  // PIN se valida en el servidor (cookie de sesión). No consultar `usuarios.pin` desde el browser.
   const p = String(pin || '').trim();
   if (!p) return { user: null, error: null };
   const suc = normalizarCodigoTienda(sucursalActiva);
-
-  // Evitar maybeSingle: con PIN duplicado en la misma tienda bloqueaba TODO el login (PGRST116).
-  const qExact = await supabase
-    .from('usuarios')
-    .select('*')
-    .eq('pin', p)
-    .eq('sucursal_id', suc)
-    .limit(5);
-  if (qExact.error && !faltaColumnaSucursal(qExact.error) && !errorFilasAmbiguas(qExact.error)) {
-    return { user: null, error: mensajeErrorConsultaUsuarios(qExact.error) };
-  }
-  const exactos = (qExact.data || []).filter((u) => u && !esAdminPrincipalOculto(u));
-  if (exactos.length) {
-    const preferido = exactos.find(usuarioEstaActivo) || exactos[0];
-    const r = rechazarSiInactivo(preferido);
-    return r.error ? r : { user: r.user, error: null };
-  }
-
-  const qAll = await supabase.from('usuarios').select('*').eq('pin', p).limit(20);
-  if (qAll.error) {
-    if (faltaColumnaSucursal(qAll.error)) {
-      const qLegacy = await supabase.from('usuarios').select('*').eq('pin', p).limit(5);
-      if (qLegacy.error && !errorFilasAmbiguas(qLegacy.error)) {
-        return { user: null, error: mensajeErrorConsultaUsuarios(qLegacy.error) };
-      }
-      const legacy = (qLegacy.data || []).find((u) => !esAdminPrincipalOculto(u));
-      if (legacy) {
-        const r = rechazarSiInactivo(legacy);
-        return r.error ? r : { user: r.user, error: null, sinColumnaSucursal: true };
-      }
+  try {
+    const { loginConPinServidor, resolverPinServidor } = await import('./serverAuth.js');
+    // Login principal: crea sesión. Otras llamadas con sesión ya abierta usan resolve-pin.
+    const usarLogin = opts.forzarLoginServidor !== false && !opts.soloResolver;
+    const result = usarLogin
+      ? await loginConPinServidor(p, suc)
+      : await resolverPinServidor(p, suc);
+    if (result.error) return { user: null, error: result.error };
+    if (!result.user) return { user: null, error: null };
+    if (esAdminPrincipalOculto(result.user)) {
+      return { user: null, error: 'PIN incorrecto.' };
     }
-    return { user: null, error: mensajeErrorConsultaUsuarios(qAll.error) };
-  }
-
-  const list = (qAll.data || []).filter((u) => usuarioEstaActivo(u) && !esAdminPrincipalOculto(u));
-  if (list.length === 0) {
-    const algunoBaja = (qAll.data || []).some((u) => !usuarioEstaActivo(u));
-    if (algunoBaja) return { user: null, error: 'Este usuario está dado de baja. Pide al administrador reactivarlo.' };
-    return { user: null, error: null };
-  }
-
-  // Administrador: puede entrar desde cualquier sucursal / dispositivo.
-  const admins = list.filter((u) => esAdministradorSinAnclaje(u.rol));
-  const admin = elegirAdministradorPorPin(admins, suc);
-  if (admin) return { user: admin, error: null };
-
-  // Reloj empleados: personal de Central puede marcar en cualquier caja.
-  if (opts.aceptarPersonalCentral) {
-    const centrales = list.filter((u) => puedeMarcarAsistenciaCualquierSucursal(u));
-    if (centrales.length === 1) return { user: centrales[0], error: null, personalCentral: true };
-    if (centrales.length > 1) {
-      const enMain = centrales.find((u) => sucursalUsuario(u) === 'MAIN') || centrales[0];
-      return { user: enMain, error: null, personalCentral: true };
+    const r = rechazarSiInactivo(result.user);
+    if (r.error) return r;
+    // Compat flags opcionales (reloj / corrección de marcajes) — el servidor ya filtró admin/tienda.
+    if (opts.aceptarPersonalCentral && esPersonalCentralAdmin(r.user)) {
+      return { user: r.user, error: null, personalCentral: true };
     }
-  }
-
-  const enTienda = list.find((u) => sucursalUsuario(u) === suc);
-  if (enTienda) return { user: enTienda, error: null };
-
-  const sinSucursal = list.find((u) => !sucursalUsuario(u));
-  if (sinSucursal) return { user: sinSucursal, error: null, sinColumnaSucursal: true };
-
-  // Administrador corrigiendo marcajes: el PIN identifica al empleado aunque sea de otra tienda.
-  if (opts.aceptarCualquierSucursal) {
-    if (list.length === 1) {
-      return {
-        user: list[0],
-        error: null,
-        otraSucursal: true,
-        sucursalReal: sucursalUsuario(list[0]),
-      };
-    }
-    const tiendas = [...new Set(list.map((u) => etiquetaTienda(sucursalUsuario(u))))].join(', ');
+    return { user: r.user, error: null };
+  } catch (error) {
     return {
       user: null,
-      error: `Ese PIN está en varias tiendas (${tiendas}). No se puede saber qué empleado modificar.`,
+      error:
+        error instanceof Error
+          ? error.message
+          : 'No se pudo validar el PIN en el servidor.',
     };
   }
-
-  return {
-    user: null,
-    error: null,
-    avisoSucursal: true,
-    sucursalReal: sucursalUsuario(list[0]),
-  };
 }
 
 function nombreComparable(valor) {
@@ -269,16 +212,24 @@ export async function usuarioDesdePinRecolector(supabase, pin) {
 
 /** True si el PIN ya lo usa un empleado fijo de esa sucursal. */
 export async function pinUsuarioOcupadoEnSucursal(supabase, pin, sucursalActiva, { excluirUsuarioId } = {}) {
-  if (!supabase) return { ocupado: false, error: 'Sin conexión a Supabase.' };
   const p = String(pin || '').trim();
   if (!p) return { ocupado: false };
   const suc = normalizarCodigoTienda(sucursalActiva);
-  let q = supabase.from('usuarios').select('id,nombre,sucursal_id').eq('pin', p).eq('sucursal_id', suc);
-  if (excluirUsuarioId) q = q.neq('id', excluirUsuarioId);
-  const { data, error } = await q.maybeSingle();
-  if (error && !faltaColumnaSucursal(error)) return { ocupado: false, error: error.message };
-  if (data) return { ocupado: true, usuario: data };
-  return { ocupado: false };
+  try {
+    const { resolverPinServidor } = await import('./serverAuth.js');
+    const r = await resolverPinServidor(p, suc);
+    if (!r.user) return { ocupado: false };
+    if (excluirUsuarioId && String(r.user.id) === String(excluirUsuarioId)) {
+      return { ocupado: false };
+    }
+    if (normalizarCodigoTienda(r.user.sucursal_id) !== suc) return { ocupado: false };
+    return { ocupado: true, usuario: { id: r.user.id, nombre: r.user.nombre, sucursal_id: r.user.sucursal_id } };
+  } catch (error) {
+    return {
+      ocupado: false,
+      error: error instanceof Error ? error.message : 'No se pudo verificar el PIN.',
+    };
+  }
 }
 
 /** Carga un usuario activo por id (p. ej. tras desbloqueo biométrico). */

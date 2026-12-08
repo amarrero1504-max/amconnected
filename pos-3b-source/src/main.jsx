@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { initSupabaseClient } from './lib/supabase.js';
+import { ensureSupabaseClient, initSupabaseClient } from './lib/supabase.js';
 import { aplicarTemaInterfaz } from './lib/temasInterfaz.js';
 import { instalarDesbloqueoAudio } from './lib/sonidosPos.js';
 import App from './App.jsx';
@@ -11,10 +11,12 @@ initSupabaseClient();
 aplicarTemaInterfaz();
 instalarDesbloqueoAudio();
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <ErrorBoundaryApp>
-      <App />
-    </ErrorBoundaryApp>
-  </React.StrictMode>
-);
+void ensureSupabaseClient().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode>
+      <ErrorBoundaryApp>
+        <App />
+      </ErrorBoundaryApp>
+    </React.StrictMode>,
+  );
+});

@@ -44,3 +44,8 @@ next-env.d.ts
 pos-3b-source/node_modules/
 pos-3b-source/dist/
 pos-3b-source/release/
+pos-amconnected/.env.local
+pos-3b-source/.env
+pos-amconnected/public/app/
+pos-amconnected/client/node_modules/
+pos-amconnected/client/dist/

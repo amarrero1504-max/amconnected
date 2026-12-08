@@ -1,0 +1,10 @@
+{
+  "title": "Gráficas con captura manual del auditor",
+  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "changes": [
+    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
+    "Pareto entre sucursales por faltante capturado",
+    "Por tienda: cada captura guardada como columna",
+    "Ya no se mezclan faltantes del conteo del sistema"
+  ]
+}

@@ -102,25 +102,36 @@ export async function verificarPinBeneficiarioConsumo(supabase, pin, nombreBenef
     };
   }
 
-  const { data, error } = await supabase.from('usuarios').select('id, nombre, pin, rol, sucursal_id, activo, tipo_empleado').eq('pin', p);
-  if (error) return { ok: false, error: error.message };
-
-  const candidatos = (data || []).filter((u) => usuarioEstaActivo(u));
-  if (!candidatos.length) {
+  try {
+    // Candidatos por nombre (sin filtrar PIN en el cliente).
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('id, nombre, rol, sucursal_id, activo, tipo_empleado')
+      .limit(200);
+    if (error) return { ok: false, error: error.message };
+    const candidatos = (data || []).filter(
+      (u) => usuarioEstaActivo(u) && nombreCoincideBeneficiario(u.nombre, ben),
+    );
+    if (!candidatos.length) {
+      return {
+        ok: false,
+        error: `PIN no corresponde a ${ben.etiqueta}. Debe ingresarlo él mismo.`,
+      };
+    }
+    const { resolverPinServidor } = await import('./serverAuth.js');
+    for (const c of candidatos) {
+      const r = await resolverPinServidor(p, c.sucursal_id || 'MAIN', {
+        expectedUserId: c.id,
+      });
+      if (r.user) {
+        return { ok: true, usuario: r.user, beneficiario: ben };
+      }
+    }
     return { ok: false, error: 'PIN incorrecto.' };
-  }
-
-  const match = candidatos.find((u) => nombreCoincideBeneficiario(u.nombre, ben));
-  if (!match) {
+  } catch (error) {
     return {
       ok: false,
-      error: `PIN no corresponde a ${ben.etiqueta}. Debe ingresarlo él mismo.`,
+      error: error instanceof Error ? error.message : 'No se pudo validar el PIN.',
     };
   }
-
-  return {
-    ok: true,
-    usuario: match,
-    beneficiario: ben,
-  };
 }

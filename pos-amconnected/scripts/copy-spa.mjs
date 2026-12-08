@@ -1,0 +1,16 @@
+import { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'client/dist');
+const dest = join(root, 'public/app');
+if (!existsSync(dist)) throw new Error('Missing client/dist — run vite build in ./client first');
+rmSync(dest, { recursive: true, force: true });
+mkdirSync(dest, { recursive: true });
+cpSync(dist, dest, { recursive: true });
+const indexPath = join(dest, 'index.html');
+let html = readFileSync(indexPath, 'utf8');
+html = html.replace(/(href|src)="\//g, '$1="/app/');
+html = html.replace(/\/app\/app\//g, '/app/');
+writeFileSync(indexPath, html);
+console.log('SPA copied from client/dist to public/app');
