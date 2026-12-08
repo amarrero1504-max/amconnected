@@ -180,21 +180,28 @@ export default function PanelLiquidacionRecolecciones({ supabase, user, embedded
   const desglosePendiente = useMemo(() => separarCreditosYEfectivo(enTransito), [enTransito]);
 
   const imprimirReporte = () => {
-    const rep = repNombre || 'Recolector';
+    const esc = (v) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const rep = esc(repNombre || 'Recolector');
     const filasHtml = reporte.filas
       .map(
         (f) =>
-          `<tr><td><strong>${f.tienda}</strong></td>${reporte.dias
+          `<tr><td><strong>${esc(f.tienda)}</strong></td>${reporte.dias
             .map((dia) => {
               const c = f.porDia[dia];
-              return `<td style="text-align:right">${c?.count ? fmtMonto(c.total) : '—'}</td>`;
+              return `<td style="text-align:right">${c?.count ? esc(fmtMonto(c.total)) : '—'}</td>`;
             })
-            .join('')}<td style="text-align:right"><strong>${fmtMonto(f.totalTienda)}</strong></td></tr>`,
+            .join('')}<td style="text-align:right"><strong>${esc(fmtMonto(f.totalTienda))}</strong></td></tr>`,
       )
       .join('');
-    const headDias = reporte.dias.map((d) => `<th>${fmtFechaClave(d)}</th>`).join('');
+    const headDias = reporte.dias.map((d) => `<th>${esc(fmtFechaClave(d))}</th>`).join('');
     const totDia = reporte.dias
-      .map((d) => `<td style="text-align:right"><strong>${fmtMonto(reporte.totalesPorDia[d])}</strong></td>`)
+      .map((d) => `<td style="text-align:right"><strong>${esc(fmtMonto(reporte.totalesPorDia[d]))}</strong></td>`)
       .join('');
 
     const win = window.open('', '_blank', 'width=900,height=700');
@@ -205,10 +212,10 @@ export default function PanelLiquidacionRecolecciones({ supabase, user, embedded
       th,td{border:1.5px solid #000;padding:6px 8px} th{background:#eee;font-weight:900}
       h1{font-size:1.2rem;margin:0;font-weight:900} .muted{color:#000;font-size:12px;font-weight:800}</style></head><body>
       <h1>Reporte de recolección en tránsito</h1>
-      <p class="muted">Recolector: ${rep} · Fecha sellado: ${fechaLiquidacion} · Total: ${fmtMonto(reporte.granTotal)}</p>
+      <p class="muted">Recolector: ${rep} · Fecha sellado: ${esc(fechaLiquidacion)} · Total: ${esc(fmtMonto(reporte.granTotal))}</p>
       <table><thead><tr><th>Tienda</th>${headDias}<th>Total tienda</th></tr></thead>
-      <tbody>${filasHtml}<tr style="background:#f9f9f9"><td><strong>Total por día</strong></td>${totDia}<td><strong>${fmtMonto(reporte.granTotal)}</strong></td></tr></tbody></table>
-      <p class="muted" style="margin-top:1rem">Créditos cobrados: ${fmtMonto(desglosePendiente.totalCreditos)} · Efectivo por mercancía vendida: ${fmtMonto(desglosePendiente.totalEfectivo)} · Gastos: −${fmtMonto(totalGastosActivos)}</p>
+      <tbody>${filasHtml}<tr style="background:#f9f9f9"><td><strong>Total por día</strong></td>${totDia}<td><strong>${esc(fmtMonto(reporte.granTotal))}</strong></td></tr></tbody></table>
+      <p class="muted" style="margin-top:1rem">Créditos cobrados: ${esc(fmtMonto(desglosePendiente.totalCreditos))} · Efectivo por mercancía vendida: ${esc(fmtMonto(desglosePendiente.totalEfectivo))} · Gastos: −${esc(fmtMonto(totalGastosActivos))}</p>
       <script>window.onload=function(){window.print();}</script></body></html>`);
     win.document.close();
   };

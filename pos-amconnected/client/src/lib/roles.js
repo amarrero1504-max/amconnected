@@ -354,29 +354,17 @@ function listaModulosEfectiva(rol, userId = null) {
   return permitidos;
 }
 
-function normalizarNombrePrivilegio(nombre) {
-  return String(nombre || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
 /**
- * Andrés Marrero o AMR. Sigue en nómina como gerente y entra a toda la app,
- * Contabilidad incluida. La marca de administrador principal no le quita ese acceso.
+ * @deprecated Sin privilegios por nombre personal. Siempre false.
+ * Conservado para no romper imports existentes.
  */
-export function esAndresMarrero(user) {
-  if (!user) return false;
-  const n = normalizarNombrePrivilegio(user.nombre);
-  if (!n) return false;
-  if (n === 'amr') return true;
-  return n.includes('marrero');
+export function esAndresMarrero(_user) {
+  return false;
 }
 
 let sesionPrivilegios = null;
 
-/** La sesión activa. Andrés Marrero hereda el acceso de Administrador sin cambiar su rol en nómina. */
+/** La sesión activa (rol / marca es_admin_principal). Sin privilegios por nombre. */
 export function fijarSesionPrivilegios(user) {
   if (!user) {
     sesionPrivilegios = null;
@@ -390,17 +378,13 @@ export function fijarSesionPrivilegios(user) {
   };
 }
 
-/** Andrés Marrero en sesión: mismos privilegios que Administrador, sin cambiar su rol en nómina. */
-export function sesionConPrivilegiosAdmin(rol, userId = null) {
-  return sesionAndresCubre(rol, userId);
+/** Compat: ya no eleva privilegios por nombre. */
+export function sesionConPrivilegiosAdmin(_rol, _userId = null) {
+  return false;
 }
 
-function sesionAndresCubre(rol, userId = null) {
-  const u = sesionPrivilegios;
-  if (!u || !esAndresMarrero(u)) return false;
-  if (userId != null && u.id != null && String(u.id) !== String(userId)) return false;
-  if (userId == null && rol != null && normalizarRol(rol) !== normalizarRol(u.rol)) return false;
-  return true;
+function sesionAndresCubre(_rol, _userId = null) {
+  return false;
 }
 
 export function puedeVerModulo(rol, moduloId, userId = null) {
@@ -547,18 +531,14 @@ export function puedeGestionarUsuarios(rol) {
 }
 
 /**
- * Andrés Marrero y el administrador principal tienen el mismo alcance que un Administrador
- * en vales, préstamos y autorizaciones con PIN.
+ * Administrador (rol) o cuenta con `es_admin_principal`.
  */
 export function tienePrivilegiosCompletos(userOrRol) {
   if (userOrRol && typeof userOrRol === 'object') {
     if (userOrRol.es_admin_principal === true) return true;
-    if (esAndresMarrero(userOrRol)) return true;
-    if (normalizarRol(userOrRol.rol) === 'Administrador') return true;
-    return sesionAndresCubre(userOrRol.rol, userOrRol.id);
+    return normalizarRol(userOrRol.rol) === 'Administrador';
   }
-  if (normalizarRol(userOrRol) === 'Administrador') return true;
-  return sesionAndresCubre(userOrRol);
+  return normalizarRol(userOrRol) === 'Administrador';
 }
 
 /** Solo administrador puede cambiar turno de empleados (anti-fraude). */

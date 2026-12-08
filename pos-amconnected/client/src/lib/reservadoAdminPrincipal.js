@@ -1,38 +1,24 @@
-import { normalizarNombrePersona, verificarAdminPrincipal } from './adminPrincipal.js';
-import { esAndresMarrero, tienePrivilegiosCompletos } from './roles.js';
+import { verificarAdminPrincipal } from './adminPrincipal.js';
+import { tienePrivilegiosCompletos } from './roles.js';
 
-/** Nombres/iniciales reservados: AMR = Andrés = Marrero (misma persona). */
-export const RESERVADOS_ADMIN_PRINCIPAL = ['amr', 'andres', 'marrero'];
+/** Sin nombres personales reservados (privilegios solo por rol / es_admin_principal). */
+export const RESERVADOS_ADMIN_PRINCIPAL = [];
 
-/** Andrés Marrero, el administrador principal y cualquier Administrador usan esos nombres sin PUN. */
 export function esAdminPuedeUsarReservado(user) {
-  return tienePrivilegiosCompletos(user) || esAndresMarrero(user);
+  return tienePrivilegiosCompletos(user);
 }
 
-export function textoContieneReservadoAdmin(texto) {
-  const n = normalizarNombrePersona(texto);
-  if (!n) return false;
-  // Palabra completa o token separado (evita falsos positivos raros en otros textos).
-  return RESERVADOS_ADMIN_PRINCIPAL.some((r) => {
-    if (n === r) return true;
-    if (n.includes(` ${r} `) || n.startsWith(`${r} `) || n.endsWith(` ${r}`)) return true;
-    // Iniciales / pegado frecuente: "amr.", "a.marrero", "andres/"
-    if (n.includes(r)) return true;
-    return false;
-  });
+export function textoContieneReservadoAdmin(_texto) {
+  return false;
 }
 
-export function encontrarReservadoAdmin(texto) {
-  const n = normalizarNombrePersona(texto);
-  if (!n) return null;
-  return RESERVADOS_ADMIN_PRINCIPAL.find((r) => n.includes(r)) || null;
+export function encontrarReservadoAdmin(_texto) {
+  return null;
 }
 
 /**
  * Valida comentarios / categorías / motivos.
- * Cualquier Administrador puede usar Andrés/AMR/Marrero sin PIN.
- * Si no es admin y hay coincidencia → pedir PIN del admin principal.
- * @returns {{ ok: true } | { ok: false, error: string, requierePin?: true }}
+ * Ya no hay palabras reservadas por nombre personal.
  */
 export function validarTextoSinReservadoAdmin(texto, user) {
   const hallado = encontrarReservadoAdmin(texto);
@@ -47,10 +33,6 @@ export function validarTextoSinReservadoAdmin(texto, user) {
   };
 }
 
-/**
- * Si el texto tiene reservado y el usuario no es Administrador, pide PIN de AMR/Andrés.
- * @returns {{ ok: true, autorizadoPor?: string } | { ok: false, error: string, cancelado?: boolean }}
- */
 export async function asegurarTextoSinReservadoOPin(supabase, texto, { user, sucursal, promptFn = prompt } = {}) {
   const v = validarTextoSinReservadoAdmin(texto, user);
   if (v.ok) return { ok: true };

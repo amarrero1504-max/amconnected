@@ -3,38 +3,16 @@ import type { PosAmcSession } from "@/lib/session";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { esAdmin } from "@/lib/session";
 
-const PATRONES = ["amr", "andres", "marrero"];
-
-function normalizarNombre(nombre: string | null | undefined): string {
-  return String(nombre || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-export function nombreEsAdminPrincipal(nombre: string | null | undefined): boolean {
-  const n = normalizarNombre(nombre);
-  if (!n) return false;
-  return PATRONES.some((p) => n.includes(p));
-}
-
 /**
- * Administrador principal de la empresa (marca `es_admin_principal`).
- * Al vender la app, cada empresa tiene uno: puede crear usuarios, sucursales y operar toda su cuenta.
- * Fallback por nombre solo cubre instalaciones legacy sin la columna.
+ * Administrador principal de la empresa: solo la marca `es_admin_principal`.
+ * No hay privilegios por coincidencia de nombre.
  */
 export function esAdminPrincipalSession(
   session: PosAmcSession | null | undefined,
-  flags?: { es_admin_principal?: boolean | null; nombre?: string | null },
+  flags?: { es_admin_principal?: boolean | null },
 ): boolean {
   if (!session || !esAdmin(session.rol)) return false;
-  // Marca explícita de la empresa (al vender la app se asigna al admin de esa empresa).
-  if (flags?.es_admin_principal === true || session.esAdminPrincipal === true) {
-    return true;
-  }
-  // Legado / dueño inicial: nombre del administrador principal de la cuenta.
-  return nombreEsAdminPrincipal(flags?.nombre || session.nombre);
+  return flags?.es_admin_principal === true || session.esAdminPrincipal === true;
 }
 
 export async function requireAdminPrincipal(
@@ -63,7 +41,6 @@ export async function requireAdminPrincipal(
     if (
       !esAdminPrincipalSession(session, {
         es_admin_principal: data.es_admin_principal as boolean | null,
-        nombre: String(data.nombre || ""),
       })
     ) {
       return {
@@ -74,10 +51,7 @@ export async function requireAdminPrincipal(
     }
     return { ok: true, session };
   } catch {
-    // Fallback por nombre si la columna no existe.
-    if (nombreEsAdminPrincipal(session.nombre)) {
-      return { ok: true, session };
-    }
+    // Sin columna / error de lectura: no conceder por nombre.
     return {
       ok: false,
       status: 403,

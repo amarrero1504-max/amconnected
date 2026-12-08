@@ -58,9 +58,7 @@ export async function POST(request: Request) {
     }
 
     clearLoginFailures(key);
-    const esAdminPrincipal =
-      user.es_admin_principal === true ||
-      /amr|andres|marrero/i.test(String(user.nombre || ""));
+    const esAdminPrincipal = user.es_admin_principal === true;
     await setSession({
       userId: String(user.id),
       nombre: String(user.nombre || ""),

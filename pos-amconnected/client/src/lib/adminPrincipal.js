@@ -9,47 +9,38 @@ export function normalizarNombrePersona(nombre) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-/**
- * Alias del mismo administrador principal: AMR = Andrés (Marrero).
- * Debe coincidir con RESERVADOS_ADMIN_PRINCIPAL en reservadoAdminPrincipal.js.
- */
-export const PATRONES_ADMIN_PRINCIPAL = ['amr', 'andres', 'marrero'];
+/** @deprecated Sin privilegios por nombre. Conservado vacío por compatibilidad. */
+export const PATRONES_ADMIN_PRINCIPAL = [];
 
-/** ¿El nombre (usuario o texto) es el admin principal? */
-export function nombreEsAdminPrincipal(nombre) {
-  const n = normalizarNombrePersona(nombre);
-  if (!n) return false;
-  return PATRONES_ADMIN_PRINCIPAL.some((p) => n.includes(p));
+/** Ya no hay admin principal por coincidencia de nombre. */
+export function nombreEsAdminPrincipal(_nombre) {
+  return false;
 }
 
 /**
- * Cuenta oculta del administrador principal.
- * No aparece en Usuarios, nómina ni RH. Nadie más puede darla de baja o borrarla.
+ * Cuenta marcada como administrador principal (`es_admin_principal`).
+ * Puede ocultarse de listados de Usuarios/RH según la UI.
  */
 export function esCuentaAdminPrincipalOculta(user) {
   return user?.es_admin_principal === true;
 }
 
 /**
- * Administrador principal: la cuenta marcada es_admin_principal.
- * Antes de esa columna, seguía siendo el administrador cuyo nombre es AMR / Andrés.
+ * Administrador principal: solo la marca `es_admin_principal` + rol Administrador.
  */
 export function esAdministradorPrincipal(user) {
   if (!user) return false;
   if (normalizarRol(user.rol) !== 'Administrador') return false;
-  if (user.es_admin_principal === true) return true;
-  if (user.es_admin_principal === false) return false;
-  return nombreEsAdminPrincipal(user.nombre);
+  return user.es_admin_principal === true;
 }
 
-/** Quita la cuenta oculta de cualquier lista que vean los demás. */
+/** Quita la cuenta del administrador principal de listas visibles. */
 export function omitirAdminPrincipalOculto(lista) {
   return (lista || []).filter((u) => !esCuentaAdminPrincipalOculta(u));
 }
 
 /**
- * Valida el PUN del administrador principal (también acepta el PIN legado
- * solo mientras la cuenta siga identificándose por el nombre, sin la marca nueva).
+ * Valida el PUN o PIN del administrador principal (cuenta con `es_admin_principal`).
  */
 export async function verificarAdminPrincipal(supabase, pin, _sucursal) {
   const credencial = String(pin || '').trim();
