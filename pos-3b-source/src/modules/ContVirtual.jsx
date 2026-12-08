@@ -2258,26 +2258,28 @@ export default function ContVirtual({ supabase, user, libro = 'antonio', sucursa
         `Ese PIN es el de cubre turno de ${etiquetaTienda(payload.sucursal_id)}. Elige otro PIN para el empleado.`,
       );
     }
-    const { error } = await supabase.from('usuarios').insert([payload]);
-    if (error) {
-      if (error.code === '23505' || String(error.message).includes('duplicate')) {
+    const { insertUsuarioServidor } = await import('../lib/serverAuth.js');
+    const created = await insertUsuarioServidor(payload);
+    if (!created.ok) {
+      const msg = created.error || 'No autorizado.';
+      if (String(msg).includes('duplicate') || String(msg).includes('23505')) {
         return alert(`Ya existe un usuario con PIN ${payload.pin} en MAIN.`);
       }
-      if (String(error.message).includes('tipo_empleado')) {
+      if (String(msg).includes('tipo_empleado')) {
         return alert('Ejecuta supabase/fix_usuarios_tipo_empleado.sql en Supabase.');
       }
-      if (String(error.message).includes('usuarios_rol_check')) {
+      if (String(msg).includes('usuarios_rol_check')) {
         return alert(
           `El rol "${payload.rol}" no está permitido en Supabase. Ejecuta supabase/fix_usuarios_rol_check.sql.`,
         );
       }
-      if (String(error.message).includes('sucursal_id')) {
+      if (String(msg).includes('sucursal_id')) {
         return alert('Ejecuta supabase/fix_usuarios_sucursal.sql en Supabase.');
       }
-      if (String(error.message).includes('activo')) {
+      if (String(msg).includes('activo')) {
         return alert('Ejecuta supabase/fix_usuarios_activo.sql en Supabase.');
       }
-      return alert(error.message);
+      return alert(msg);
     }
     await cargarUsuariosCat();
     alert(`${n} dado de alta en Main (${rol}).`);
@@ -2289,8 +2291,9 @@ export default function ContVirtual({ supabase, user, libro = 'antonio', sucursa
     if (nombre == null) return;
     const n = String(nombre).trim();
     if (!n) return alert('Nombre obligatorio.');
-    const { error } = await supabase.from('usuarios').update({ nombre: n }).eq('id', emp.usuario_id);
-    if (error) return alert(error.message);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const up = await updateUsuarioServidor(emp.usuario_id, { nombre: n });
+    if (!up.ok) return alert(up.error || 'No autorizado.');
     await cargarUsuariosCat();
   };
 

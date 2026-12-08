@@ -58,14 +58,24 @@ export async function POST(request: Request) {
     }
 
     clearLoginFailures(key);
+    const esAdminPrincipal =
+      user.es_admin_principal === true ||
+      /amr|andres|marrero/i.test(String(user.nombre || ""));
     await setSession({
       userId: String(user.id),
       nombre: String(user.nombre || ""),
       rol: String(user.rol || ""),
       sucursalId: user.sucursal_id ? String(user.sucursal_id) : null,
+      esAdminPrincipal: Boolean(esAdminPrincipal),
     });
     return Response.json(
-      { ok: true, user: minimalUser(user as Record<string, unknown>) },
+      {
+        ok: true,
+        user: {
+          ...minimalUser(user as Record<string, unknown>),
+          es_admin_principal: Boolean(esAdminPrincipal),
+        },
+      },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (error) {

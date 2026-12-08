@@ -1043,17 +1043,28 @@ function App() {
       /* best-effort */
     }
 
-    // Siempre refrescar el PIN de esta tienda desde Supabase antes de validar (todas las cajas).
-    const syncPin = await refrescarPinCubreTurnoSucursal(supabase, sucursal);
+    // Verificar PIN cubre-turno en el servidor (nunca se descarga el valor al navegador).
     setTickCubreTurno((n) => n + 1);
-    const pinCubreRemoto = String(syncPin.pin || '').trim();
-    if (esPinCubreTurno(p, pinCubreRemoto)) {
-      setPendienteCubreTurno(true);
-      setPendienteAutorizacionTurno(null);
-      setPendienteAutorizacionDispositivo(null);
-      setPin('');
-      return;
+    try {
+      const { verifyPinCubreTurnoServidor } = await import('./lib/serverAuth.js');
+      const cubre = await verifyPinCubreTurnoServidor(p, sucursal);
+      if (cubre.coincide) {
+        setPendienteCubreTurno(true);
+        setPendienteAutorizacionTurno(null);
+        setPendienteAutorizacionDispositivo(null);
+        setPin('');
+        return;
+      }
+      if (cubre.otraSucursal) {
+        alert(`Ese PIN de cubre turno pertenece a ${cubre.otraSucursal}, no a ${sucursal}.`);
+        setPin('');
+        return;
+      }
+    } catch {
+      /* seguir con login normal */
     }
+    // Mantener flag de “hay PIN” sin leer el valor.
+    await refrescarPinCubreTurnoSucursal(supabase, sucursal);
 
     // PIN Socio 3B (Configuración): acceso sin nómina / sin RH
     const socioPin = await buscarSocioPorPinAcceso(supabase, p);

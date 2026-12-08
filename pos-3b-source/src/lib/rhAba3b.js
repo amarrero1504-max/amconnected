@@ -240,9 +240,15 @@ export async function consultarRestriccionReingresoRh(supabase, usuario) {
 }
 
 async function listarUsuariosPosParaMatch(supabase) {
+  // Nunca seleccionar `pin` en el browser. Preferir API del admin principal.
+  try {
+    const { listarUsuariosMatchServidor } = await import('./serverAuth.js');
+    const r = await listarUsuariosMatchServidor();
+    if (r.ok) return { ok: true, usuarios: r.usuarios || [] };
+  } catch { /* fallback sin pin */ }
   const intentos = [
-    'id, nombre, pin, activo, sucursal_id, rol, tipo_empleado, dispositivo_id, dispositivo_id_2',
-    'id, nombre, pin, activo, sucursal_id, rol, tipo_empleado',
+    'id, nombre, activo, sucursal_id, rol, tipo_empleado, dispositivo_id, dispositivo_id_2, es_admin_principal',
+    'id, nombre, activo, sucursal_id, rol, tipo_empleado, es_admin_principal',
     'id, nombre, activo, sucursal_id, rol, tipo_empleado',
   ];
   for (const cols of intentos) {
@@ -269,12 +275,15 @@ async function sincronizarUsuarioPosActivo(supabase, emp, activo) {
   const ids = idsUsuariosLigadosARh(emp, list.usuarios);
   if (ids.length === 0) return { ok: true, ids: [] };
 
-  const { error } = await supabase.from('usuarios').update({ activo }).in('id', ids);
-  if (error) {
-    if (errorMencionaActivo(error)) {
-      return { ok: true, ids: [], aviso: 'Ejecuta supabase/fix_usuarios_activo.sql para ocultar bajas en POS.' };
+  {
+    const { updateUsuariosManyServidor } = await import('./serverAuth.js');
+    const up = await updateUsuariosManyServidor(ids, { activo });
+    if (!up.ok) {
+      if (errorMencionaActivo({ message: up.error })) {
+        return { ok: true, ids: [], aviso: 'Ejecuta supabase/fix_usuarios_activo.sql para ocultar bajas en POS.' };
+      }
+      return { ok: false, error: up.error, ids: [] };
     }
-    return { ok: false, error: error.message, ids: [] };
   }
 
   if (!emp.usuario_id && ids.length === 1) {
@@ -313,20 +322,20 @@ async function sincronizarUsuarioPosSucursal(supabase, emp, sucursal_id) {
   if (!list.ok) return { ok: false, error: list.error, ids: [] };
   const ids = idsUsuariosLigadosARh(emp, list.usuarios);
   if (ids.length === 0) return { ok: true, ids: [] };
+  const { updateUsuariosManyServidor } = await import('./serverAuth.js');
   if (esExpedienteAdministrador(emp)) {
-    const { error } = await supabase
-      .from('usuarios')
-      .update({ sucursal_id: 'MAIN', tipo_empleado: 'indirecto', rol: 'Administrador' })
-      .in('id', ids);
-    if (error) return { ok: false, error: error.message, ids: [] };
+    const up = await updateUsuariosManyServidor(ids, {
+      sucursal_id: 'MAIN',
+      tipo_empleado: 'indirecto',
+      rol: 'Administrador',
+    });
+    if (!up.ok) return { ok: false, error: up.error, ids: [] };
     return { ok: true, ids };
   }
   const tipo = emp.tipo_empleado === 'indirecto' ? 'indirecto' : 'tienda';
-  const { error } = await supabase
-    .from('usuarios')
-    .update({ sucursal_id, tipo_empleado: tipo })
-    .in('id', ids);
-  if (error) {
+  const up = await updateUsuariosManyServidor(ids, { sucursal_id, tipo_empleado: tipo });
+  if (!up.ok) {
+    const error = { message: up.error };
     if (error.code === '23505') {
       return { ok: false, error: `PIN duplicado en ${etiquetaTienda(sucursal_id)}. Cambia el PIN en Usuarios antes de moverlo.`, ids: [] };
     }
@@ -763,7 +772,9 @@ async function vincularOCrearUsuarioAdministrador(supabase, emp, { pin } = {}) {
   }
 
   if (pinNorm) {
-    const pinOcupado = usuarios.find((u) => u.activo !== false && String(u.pin || '').trim() === pinNorm);
+    const { findUsuarioPorPinServidor } = await import('./serverAuth.js');
+    const porPin = await findUsuarioPorPinServidor(pinNorm);
+    const pinOcupado = porPin.user && porPin.user.activo !== false ? porPin.user : null;
     if (pinOcupado) {
       if (normalizarRol(pinOcupado.rol) === 'Administrador') {
         return ligar(
@@ -789,16 +800,19 @@ async function vincularOCrearUsuarioAdministrador(supabase, emp, { pin } = {}) {
     nomina_pagador: 'abarrotes',
     activo: true,
   };
-  const { data, error } = await supabase.from('usuarios').insert([payload]).select('*').single();
-  if (error) {
-    if (error.code === '23505' || String(error.message).includes('duplicate')) {
+  const { insertUsuarioServidor } = await import('./serverAuth.js');
+  const created = await insertUsuarioServidor(payload);
+  if (!created.ok || !created.user) {
+    const msg = created.error || 'No se pudo crear el administrador.';
+    if (String(msg).includes('duplicate') || String(msg).includes('23505')) {
       return { ok: false, error: `Ya existe un usuario con PIN ${pinNorm}. Elige otro PIN.` };
     }
-    if (String(error.message).includes('activo')) {
+    if (String(msg).includes('activo')) {
       return { ok: false, error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase.' };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: msg };
   }
+  const data = created.user;
   await supabase.from('rh_empleados').update({
     usuario_id: data.id,
     rol_sistema: 'Administrador',
@@ -865,16 +879,17 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
         error: `Ese PIN es el de cubre turno de ${etiquetaTienda(sucursal_id)}. Elige otro PIN.`,
       };
     }
-    const { error } = await supabase.from('usuarios').update(payload).eq('id', emp.usuario_id);
-    if (error) {
-      if (error.code === '23505' || String(error.message).includes('duplicate')) {
+    const { updateUsuarioServidor } = await import('./serverAuth.js');
+    const up = await updateUsuarioServidor(emp.usuario_id, payload);
+    if (!up.ok) {
+      if (String(up.error || '').includes('duplicate') || String(up.error || '').includes('23505')) {
         return { ok: false, error: `Ya existe un usuario con PIN ${pinNorm} en ${etiquetaTienda(sucursal_id)}.` };
       }
-      return { ok: false, error: error.message };
+      return { ok: false, error: up.error };
     }
     return {
       ok: true,
-      usuario: { id: emp.usuario_id, ...payload },
+      usuario: { id: emp.usuario_id, ...payload, pin: undefined },
       creado: false,
       mensaje: `${nombre} ya tiene acceso POS activo. Aparece en Usuarios y nómina.`,
     };
@@ -889,13 +904,16 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
     const match = conflicto.matches?.[0];
     if (match?.id) {
       await supabase.from('rh_empleados').update({ usuario_id: match.id, updated_at: new Date().toISOString() }).eq('id', emp.id);
-      await supabase.from('usuarios').update({
-        activo: true,
-        nombre,
-        tipo_empleado: tipoPos,
-        sucursal_id,
-        rol: rolNorm,
-      }).eq('id', match.id);
+      {
+        const { updateUsuarioServidor } = await import('./serverAuth.js');
+        await updateUsuarioServidor(match.id, {
+          activo: true,
+          nombre,
+          tipo_empleado: tipoPos,
+          sucursal_id,
+          rol: rolNorm,
+        });
+      }
       return {
         ok: true,
         usuario: match,
@@ -916,25 +934,28 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
         error: `Ese PIN es el de cubre turno de ${etiquetaTienda(sucursal_id)}. Elige otro PIN.`,
       };
     }
-    const { error } = await supabase.from('usuarios').update({
-      nombre,
-      pin: pinNorm,
-      rol: rolNorm,
-      tipo_empleado: tipoPos,
-      sucursal_id,
-      nomina_pagador: nomina_pagador || 'abarrotes',
-      activo: true,
-    }).eq('id', baja.id);
-    if (error) {
-      if (error.code === '23505' || String(error.message).includes('duplicate')) {
-        return { ok: false, error: `Ya existe un usuario con PIN ${pinNorm} en ${etiquetaTienda(sucursal_id)}.` };
+    {
+      const { updateUsuarioServidor } = await import('./serverAuth.js');
+      const up = await updateUsuarioServidor(baja.id, {
+        nombre,
+        pin: pinNorm,
+        rol: rolNorm,
+        tipo_empleado: tipoPos,
+        sucursal_id,
+        nomina_pagador: nomina_pagador || 'abarrotes',
+        activo: true,
+      });
+      if (!up.ok) {
+        if (String(up.error || '').includes('duplicate') || String(up.error || '').includes('23505')) {
+          return { ok: false, error: `Ya existe un usuario con PIN ${pinNorm} en ${etiquetaTienda(sucursal_id)}.` };
+        }
+        return { ok: false, error: up.error };
       }
-      return { ok: false, error: error.message };
     }
     await supabase.from('rh_empleados').update({ usuario_id: baja.id, updated_at: new Date().toISOString() }).eq('id', emp.id);
     return {
       ok: true,
-      usuario: { ...baja, activo: true, pin: pinNorm },
+      usuario: { ...baja, activo: true },
       creado: false,
       reactivado: true,
       mensaje: `${nombre} reactivada en POS. Ya aparece en Usuarios y nómina.`,
@@ -963,16 +984,19 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
     nomina_pagador: nomina_pagador || 'abarrotes',
     activo: true,
   };
-  const { data, error } = await supabase.from('usuarios').insert([payload]).select('*').single();
-  if (error) {
-    if (error.code === '23505' || String(error.message).includes('duplicate')) {
+  const { insertUsuarioServidor } = await import('./serverAuth.js');
+  const created = await insertUsuarioServidor(payload);
+  if (!created.ok || !created.user) {
+    const errorMsg = created.error || 'No se pudo crear el usuario.';
+    if (String(errorMsg).includes('duplicate') || String(errorMsg).includes('23505')) {
       return { ok: false, error: `Ya existe un usuario con PIN ${pinNorm} en ${etiquetaTienda(sucursal_id)}.` };
     }
-    if (String(error.message).includes('activo')) {
+    if (String(errorMsg).includes('activo')) {
       return { ok: false, error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase.' };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: errorMsg };
   }
+  const data = created.user;
 
   await supabase.from('rh_empleados').update({
     usuario_id: data.id,
@@ -1346,12 +1370,13 @@ export async function editarEmpleadoRh(supabase, empleadoId, patch = {}, { user 
     else if ((sync.ids || []).length) extraPos = ' Su acceso POS anterior quedó inactivo (Cubre Turno no entra a Usuarios ni nómina).';
   }
   if (esExpedienteAdministrador(data) && data.usuario_id) {
-    const { error: ePos } = await supabase.from('usuarios').update({
+    const { updateUsuarioServidor } = await import('./serverAuth.js');
+    const upPos = await updateUsuarioServidor(data.usuario_id, {
       rol: 'Administrador',
       tipo_empleado: 'indirecto',
       sucursal_id: 'MAIN',
-    }).eq('id', data.usuario_id);
-    if (ePos) extraPos = ` POS: ${ePos.message}`;
+    });
+    if (!upPos.ok) extraPos = ` POS: ${upPos.error}`;
     else if (!esExpedienteAdministrador(prev.empleado)) {
       extraPos = ' Su acceso quedó como Administrador. No entra a nómina de tienda.';
     }
@@ -1466,7 +1491,11 @@ export async function darDeBajaUsuarioPosYRh(supabase, usuario, opts = {}, { use
     return { ok: false, error: 'Si no es recontratable, indica el motivo.' };
   }
 
-  const { error } = await supabase.from('usuarios').update({ activo: false }).eq('id', usuario.id);
+  const { updateUsuarioServidor } = await import('./serverAuth.js');
+  const { error } = await (async () => {
+    const r = await updateUsuarioServidor(usuario.id, { activo: false });
+    return { error: r.ok ? null : { message: r.error } };
+  })();
   if (error) {
     if (errorMencionaActivo(error)) {
       return { ok: false, error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase para habilitar bajas.' };
@@ -1561,7 +1590,11 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
       { user, estadoInicial: 'activo' },
     );
     if (!ens.ok) {
-      const { error } = await supabase.from('usuarios').update({ activo: true }).eq('id', usuario.id);
+      const { updateUsuarioServidor } = await import('./serverAuth.js');
+      const { error } = await (async () => {
+        const r = await updateUsuarioServidor(usuario.id, { activo: true });
+        return { error: r.ok ? null : { message: r.error } };
+      })();
       if (error) {
         if (errorMencionaActivo(error)) {
           return { ok: false, error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase.' };
@@ -1609,7 +1642,11 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
   }
 
   // Ya activo en RH: reactivar PIN/POS y alinear sucursal.
-  const { error } = await supabase.from('usuarios').update({ activo: true }).eq('id', usuario.id);
+  const { updateUsuarioServidor } = await import('./serverAuth.js');
+  const { error } = await (async () => {
+    const r = await updateUsuarioServidor(usuario.id, { activo: true });
+    return { error: r.ok ? null : { message: r.error } };
+  })();
   if (error) {
     if (errorMencionaActivo(error)) {
       return { ok: false, error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase.' };

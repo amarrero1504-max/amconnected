@@ -311,7 +311,13 @@ export default function Configuracion({
     cargarPinsCubreTurnoDesdeNube(supabase).then((r) => {
       if (!ok) return;
       setPinsCubreCargando(false);
-      if (r.pins) setPinsCubreTurno(r.pins);
+      // Solo banderas activo/inactivo — el valor del PIN nunca llega al navegador.
+      const activos = r.activos || {};
+      const flags = {};
+      for (const [suc, on] of Object.entries(activos)) {
+        if (on) flags[suc] = '••••';
+      }
+      setPinsCubreTurno(flags);
       if (r.sinTabla) setPinsCubreAvisoNube(r.aviso || AVISO_SIN_TABLA_PIN_CUBRE);
       else if (r.aviso) setPinsCubreAvisoNube(r.aviso);
       else if (r.ok === false && r.error) setPinsCubreAvisoNube(r.error);
@@ -3137,17 +3143,8 @@ export default function Configuracion({
                             </button>
                           </div>
                         ) : (
-                          <span
-                            style={{
-                              fontFamily: 'ui-monospace, monospace',
-                              letterSpacing: pinsCubreVisibles.has(t) ? '0.05em' : '0.15em',
-                            }}
-                          >
-                            {pinsCubreTurno[t]
-                              ? pinsCubreVisibles.has(t)
-                                ? pinsCubreTurno[t]
-                                : '••••'
-                              : 'Sin PIN'}
+                          <span style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.15em' }}>
+                            {pinsCubreTurno[t] ? 'Configurado' : 'Sin PIN'}
                           </span>
                         )}
                       </td>
@@ -3156,24 +3153,15 @@ export default function Configuracion({
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', justifyContent: 'flex-end' }}>
                             <button
                               type="button"
-                              className="btn btn-gold"
-                              style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }}
-                              onClick={() => togglePinCubreVisible(t)}
-                              disabled={pinsCubreGuardando === t || !pinsCubreTurno[t]}
-                            >
-                              {pinsCubreVisibles.has(t) ? 'Ocultar' : 'Ver PIN'}
-                            </button>
-                            <button
-                              type="button"
                               className="btn btn-primary"
                               style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }}
                               disabled={Boolean(pinsCubreGuardando)}
                               onClick={() => {
                                 setPinCubreEnEdicion(t);
-                                setNuevoPinCubreDraft(pinsCubreTurno[t] || '');
+                                setNuevoPinCubreDraft('');
                               }}
                             >
-                              Cambiar PIN
+                              {pinsCubreTurno[t] ? 'Cambiar PIN' : 'Asignar PIN'}
                             </button>
                             {pinsCubreTurno[t] && (
                               <button

@@ -19,44 +19,18 @@ function pinLimpio(v) {
   return String(v || '').trim();
 }
 
-/** Elige la fila más reciente entre varias con el mismo código de tienda (p. ej. 3b3 vs 3B3). */
-export function elegirFilaPinCubreMasReciente(filas, sucursalCanon) {
-  const suc = normalizarCodigoTienda(sucursalCanon);
-  if (!suc) return null;
-  const matches = (filas || []).filter((r) => normalizarCodigoTienda(r?.sucursal_id) === suc);
-  if (!matches.length) return null;
-  matches.sort((a, b) => {
-    const ta = Date.parse(a?.updated_at || '') || 0;
-    const tb = Date.parse(b?.updated_at || '') || 0;
-    if (tb !== ta) return tb - ta;
-    // Preferir la clave canónica si empatan en fecha.
-    const aCanon = String(a?.sucursal_id || '') === suc ? 1 : 0;
-    const bCanon = String(b?.sucursal_id || '') === suc ? 1 : 0;
-    return bCanon - aCanon;
-  });
-  return matches[0];
+/** @deprecated Mantener firma; ya no se usan filas con PIN en el cliente. */
+export function elegirFilaPinCubreMasReciente() {
+  return null;
 }
 
-/** Mapa sucursal→pin; si hay duplicados por capitalización, gana el updated_at más nuevo. */
-export function mapaPinsCubreDesdeFilas(filas) {
-  const pins = {};
-  const bestAt = {};
-  for (const row of filas || []) {
-    const suc = normalizarCodigoTienda(row?.sucursal_id);
-    if (!suc) continue;
-    const p = pinLimpio(row?.pin);
-    const at = Date.parse(row?.updated_at || '') || 0;
-    if (bestAt[suc] != null && at < bestAt[suc]) continue;
-    if (bestAt[suc] === at && pins[suc] && String(row?.sucursal_id || '') !== suc) continue;
-    bestAt[suc] = at;
-    pins[suc] = p;
-  }
-  return pins;
+/** @deprecated Los PINs ya no viajan al navegador. */
+export function mapaPinsCubreDesdeFilas() {
+  return {};
 }
 
 /**
- * Solo consulta si la tienda actual tiene PIN (no descarga ni guarda el valor en el navegador).
- * Actualiza el flag en memoria para el aviso de login.
+ * Solo consulta si la tienda actual tiene PIN (nunca descarga el valor).
  */
 export async function sincronizarPinsCubreTurnoDesdeNube(supabase, sucursal) {
   purgarCacheLocalPinCubreTurno();
@@ -69,121 +43,83 @@ export async function sincronizarPinsCubreTurnoDesdeNube(supabase, sucursal) {
     return { ok: false, aviso: r.aviso || AVISO_SIN_TABLA_PIN_CUBRE, cambio: false, sinTabla: true, error: r.error };
   }
   if (!r.ok) return { ok: false, error: r.error, cambio: false };
-  return { ok: true, cambio: true, activo: Boolean(r.pin) };
+  return { ok: true, cambio: true, activo: Boolean(r.activo) };
 }
 
 /**
- * Lee el PIN de una sucursal desde Supabase (login / checador). No lo guarda en localStorage.
- * Tolera filas antiguas con distinta capitalización en sucursal_id (elige la más reciente).
+ * Lee si hay PIN configurado (booleano). Nunca expone el valor.
  */
-export async function refrescarPinCubreTurnoSucursal(supabase, sucursal) {
+export async function refrescarPinCubreTurnoSucursal(_supabase, sucursal) {
   purgarCacheLocalPinCubreTurno();
-  if (!supabase) return { ok: false, error: 'Sin Supabase.', pin: '' };
   const suc = normalizarCodigoTienda(sucursal);
-  if (!suc) return { ok: false, error: 'Sucursal no válida.', pin: '' };
-
-  const { data: todas, error } = await supabase
-    .from('pos_pin_cubre_turno')
-    .select('sucursal_id, pin, updated_at');
-
-  if (error) {
-    if (faltaTabla(error)) {
-      return {
-        ok: false,
-        sinTabla: true,
-        aviso: AVISO_SIN_TABLA_PIN_CUBRE,
-        error: error.message,
-        pin: '',
-      };
-    }
-    // Fallback estrecho si el SELECT * falla por permisos raros.
-    const { data, error: errOne } = await supabase
-      .from('pos_pin_cubre_turno')
-      .select('sucursal_id, pin, updated_at')
-      .eq('sucursal_id', suc)
-      .maybeSingle();
-    if (errOne) {
-      return { ok: false, error: errOne.message || error.message, pin: '' };
-    }
-    const remotoPin = pinLimpio(data?.pin);
-    marcarPinCubreTurnoActivo(suc, Boolean(remotoPin));
-    return { ok: true, pin: remotoPin, desdeNube: true, sucursal_id: suc };
-  }
-
-  const row = elegirFilaPinCubreMasReciente(todas, suc);
-  const remotoPin = pinLimpio(row?.pin);
-  marcarPinCubreTurnoActivo(suc, Boolean(remotoPin));
-  return {
-    ok: true,
-    pin: remotoPin,
-    desdeNube: true,
-    sucursal_id: row ? normalizarCodigoTienda(row.sucursal_id) : suc,
-  };
-}
-
-/**
- * Descarga todos los PIN solo para la pantalla de Configuración (estado React, no localStorage).
- */
-export async function cargarPinsCubreTurnoDesdeNube(supabase) {
-  purgarCacheLocalPinCubreTurno();
-  if (!supabase) return { ok: false, error: 'Sin Supabase.', pins: {} };
-
-  const { data, error } = await supabase
-    .from('pos_pin_cubre_turno')
-    .select('sucursal_id, pin, updated_at');
-
-  if (error) {
-    if (faltaTabla(error)) {
-      return { ok: false, aviso: AVISO_SIN_TABLA_PIN_CUBRE, sinTabla: true, error: error.message, pins: {} };
-    }
-    return { ok: false, error: error.message, pins: {} };
-  }
-
-  const pins = mapaPinsCubreDesdeFilas(data);
-  for (const [suc, p] of Object.entries(pins)) {
-    marcarPinCubreTurnoActivo(suc, Boolean(p));
-  }
-  return { ok: true, pins };
-}
-
-/**
- * Borra filas duplicadas con otra capitalización del mismo código (deja solo la canónica).
- * Best-effort: no falla el guardado si el delete no se puede.
- */
-async function limpiarDuplicadosPinCubre(supabase, sucursalCanon, pinCanon) {
-  const suc = normalizarCodigoTienda(sucursalCanon);
-  if (!suc || !supabase) return;
+  if (!suc) return { ok: false, error: 'Sucursal no válida.', activo: false, pin: '' };
   try {
-    const { data: todas } = await supabase
-      .from('pos_pin_cubre_turno')
-      .select('sucursal_id, pin, updated_at');
-    const dupes = (todas || []).filter(
-      (r) => normalizarCodigoTienda(r.sucursal_id) === suc && String(r.sucursal_id) !== suc,
-    );
-    for (const d of dupes) {
-      try {
-        const { deletePinCubreTurnoServidor } = await import('./serverAuth.js');
-        await deletePinCubreTurnoServidor(d.sucursal_id);
-      } catch {
-        /* ignore */
+    const { statusPinCubreTurnoServidor } = await import('./serverAuth.js');
+    const r = await statusPinCubreTurnoServidor(suc);
+    if (!r.ok) {
+      if (faltaTabla(r.error)) {
+        return {
+          ok: false,
+          sinTabla: true,
+          aviso: AVISO_SIN_TABLA_PIN_CUBRE,
+          error: r.error,
+          activo: false,
+          pin: '',
+        };
       }
+      return { ok: false, error: r.error, activo: false, pin: '' };
     }
-    // Asegura fila canónica con el PIN vigente (por si solo existía la variante).
-    if (dupes.length && pinCanon != null) {
-      try {
-        const { upsertPinCubreTurnoServidor } = await import('./serverAuth.js');
-        await upsertPinCubreTurnoServidor(suc, pinLimpio(pinCanon));
-      } catch {
-        /* ignore */
-      }
-    }
-  } catch {
-    /* ignore */
+    marcarPinCubreTurnoActivo(suc, Boolean(r.activo));
+    // pin vacío a propósito: el cliente no debe comparar en claro.
+    return {
+      ok: true,
+      activo: Boolean(r.activo),
+      pin: '',
+      desdeNube: true,
+      sucursal_id: suc,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Error',
+      activo: false,
+      pin: '',
+    };
   }
 }
 
-/** Sube el PIN de una sucursal vía API server (solo admin con sesión). */
-export async function subirPinCubreTurnoANube(supabase, sucursal, pin) {
+/**
+ * Mapa sucursal→activo (boolean). Nunca incluye el PIN.
+ */
+export async function cargarPinsCubreTurnoDesdeNube(_supabase) {
+  purgarCacheLocalPinCubreTurno();
+  try {
+    const { statusAllPinsCubreTurnoServidor } = await import('./serverAuth.js');
+    const r = await statusAllPinsCubreTurnoServidor();
+    if (!r.ok) {
+      if (faltaTabla(r.error)) {
+        return { ok: false, aviso: AVISO_SIN_TABLA_PIN_CUBRE, sinTabla: true, error: r.error, pins: {}, activos: {} };
+      }
+      return { ok: false, error: r.error, pins: {}, activos: {} };
+    }
+    const activos = r.activos || {};
+    for (const [suc, on] of Object.entries(activos)) {
+      marcarPinCubreTurnoActivo(suc, Boolean(on));
+    }
+    // Compat: `pins` queda vacío; Configuración debe usar `activos`.
+    return { ok: true, pins: {}, activos };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Error',
+      pins: {},
+      activos: {},
+    };
+  }
+}
+
+/** Sube el PIN de una sucursal vía API (solo admin principal). */
+export async function subirPinCubreTurnoANube(_supabase, sucursal, pin) {
   const suc = normalizarCodigoTienda(sucursal);
   if (!suc) return { ok: false, error: 'Sucursal no válida.' };
   const p = pinLimpio(pin);
@@ -192,7 +128,7 @@ export async function subirPinCubreTurnoANube(supabase, sucursal, pin) {
     const r = await upsertPinCubreTurnoServidor(suc, p);
     if (!r.ok) return { ok: false, error: r.error || 'No autorizado.' };
     marcarPinCubreTurnoActivo(suc, Boolean(p));
-    return { ok: true, updated_at: new Date().toISOString(), pin: p, sucursal_id: suc };
+    return { ok: true, updated_at: new Date().toISOString(), activo: true, sucursal_id: suc };
   } catch (error) {
     return {
       ok: false,
@@ -201,38 +137,38 @@ export async function subirPinCubreTurnoANube(supabase, sucursal, pin) {
   }
 }
 
-/** True si el PIN coincide con el de cubre turno de esa sucursal. */
-export async function pinEsCubreTurnoDeSucursal(supabase, pin, sucursal) {
-  const r = await refrescarPinCubreTurnoSucursal(supabase, sucursal);
-  const { esPinCubreTurno } = await import('./cubreTurno.js');
-  if (!pinLimpio(pin) || !pinLimpio(r.pin)) {
-    return { coincide: false, error: r.ok === false ? r.error : null };
+/** True si el PIN coincide con el de cubre turno de esa sucursal (comparación en servidor). */
+export async function pinEsCubreTurnoDeSucursal(_supabase, pin, sucursal) {
+  try {
+    const { verifyPinCubreTurnoServidor } = await import('./serverAuth.js');
+    const r = await verifyPinCubreTurnoServidor(pin, sucursal);
+    return { coincide: Boolean(r.coincide), error: r.error || null };
+  } catch (error) {
+    return {
+      coincide: false,
+      error: error instanceof Error ? error.message : 'Error',
+    };
   }
-  return { coincide: esPinCubreTurno(pin, r.pin), error: r.ok === false ? r.error : null };
 }
 
 /**
- * Si el PIN no es de la tienda actual, indica en qué sucursal sí está configurado
- * (evita «PIN incorrecto» confuso cuando la caja está en otra tienda).
+ * Si el PIN no es de la tienda actual, indica en qué sucursal sí está (sin devolver el valor).
  */
-export async function sucursalDePinCubreTurno(supabase, pin) {
+export async function sucursalDePinCubreTurno(_supabase, pin) {
   const p = pinLimpio(pin);
-  if (!supabase || !p) return { ok: false, sucursal: null };
-  const { data, error } = await supabase
-    .from('pos_pin_cubre_turno')
-    .select('sucursal_id, pin, updated_at');
-  if (error) {
-    if (faltaTabla(error)) {
-      return { ok: false, sinTabla: true, aviso: AVISO_SIN_TABLA_PIN_CUBRE, sucursal: null };
-    }
-    return { ok: false, error: error.message, sucursal: null };
+  if (!p) return { ok: false, sucursal: null };
+  try {
+    const { verifyPinCubreTurnoServidor } = await import('./serverAuth.js');
+    // verify con sucursal dummy: si no coincide, puede devolver otraSucursal.
+    const r = await verifyPinCubreTurnoServidor(p, '__ANY__');
+    if (r.coincide) return { ok: true, sucursal: null };
+    if (r.otraSucursal) return { ok: true, sucursal: r.otraSucursal };
+    return { ok: true, sucursal: null };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Error',
+      sucursal: null,
+    };
   }
-  const { esPinCubreTurno } = await import('./cubreTurno.js');
-  const pins = mapaPinsCubreDesdeFilas(data);
-  for (const [suc, pinCfg] of Object.entries(pins)) {
-    if (esPinCubreTurno(p, pinCfg)) {
-      return { ok: true, sucursal: suc };
-    }
-  }
-  return { ok: true, sucursal: null };
 }

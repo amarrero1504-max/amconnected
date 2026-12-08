@@ -1,6 +1,6 @@
 /**
  * Auth/ops privilegiadas vía API del host Next (pos-amconnected).
- * Evita consultar PIN o escribir tablas admin con la anon key desde el browser.
+ * Solo el administrador principal puede mutar usuarios / PINs / cubre-turno.
  */
 
 async function postJson(url, body) {
@@ -57,7 +57,7 @@ export async function upsertPinCubreTurnoServidor(sucursalId, pin) {
   if (!res.ok || !data?.ok) {
     return { ok: false, error: data?.error || 'No autorizado.' };
   }
-  return { ok: true };
+  return { ok: true, activo: true };
 }
 
 export async function deletePinCubreTurnoServidor(sucursalId) {
@@ -71,6 +71,51 @@ export async function deletePinCubreTurnoServidor(sucursalId) {
   return { ok: true };
 }
 
+/** Estado de PIN cubre (solo booleano; nunca el valor). */
+export async function statusPinCubreTurnoServidor(sucursalId) {
+  const { res, data } = await postJson('/api/secure/cubre-turno', {
+    action: 'status',
+    sucursalId,
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, activo: false, error: data?.error || 'Error' };
+  }
+  return { ok: true, activo: Boolean(data.activo), sucursal_id: data.sucursal_id };
+}
+
+export async function statusAllPinsCubreTurnoServidor() {
+  const { res, data } = await postJson('/api/secure/cubre-turno', {
+    action: 'status-all',
+  });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, activos: {}, error: data?.error || 'No autorizado.' };
+  }
+  return { ok: true, activos: data.activos || {} };
+}
+
+/** Verifica PIN cubre en servidor (no descarga el PIN). */
+export async function verifyPinCubreTurnoServidor(pin, sucursalId) {
+  const { res, data } = await postJson('/api/secure/cubre-turno', {
+    action: 'verify',
+    pin: String(pin || '').trim(),
+    sucursalId,
+  });
+  if (!res.ok && res.status !== 200) {
+    return {
+      ok: false,
+      coincide: false,
+      error: data?.error || 'Error al verificar.',
+      otraSucursal: data?.otraSucursal || null,
+    };
+  }
+  return {
+    ok: true,
+    coincide: Boolean(data?.coincide),
+    otraSucursal: data?.otraSucursal || null,
+    error: data?.error || null,
+  };
+}
+
 export async function updateUsuarioDispositivoServidor(userId, patch) {
   const { res, data } = await postJson('/api/secure/usuario-dispositivo', {
     userId,
@@ -80,4 +125,81 @@ export async function updateUsuarioDispositivoServidor(userId, patch) {
     return { ok: false, error: data?.error || 'No autorizado.' };
   }
   return { ok: true };
+}
+
+async function usuariosAction(action, body = {}) {
+  const { res, data } = await postJson('/api/secure/usuarios', { action, ...body });
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'No autorizado.', data };
+  }
+  return { ok: true, ...data };
+}
+
+export async function listarUsuariosMatchServidor() {
+  const r = await usuariosAction('list-match');
+  if (!r.ok) return { ok: false, error: r.error, usuarios: [] };
+  return { ok: true, usuarios: r.usuarios || [] };
+}
+
+export async function findUsuarioPorPinServidor(pin) {
+  const r = await usuariosAction('find-by-pin', { pin });
+  if (!r.ok) return { ok: false, error: r.error, user: null };
+  return { ok: true, user: r.user || null };
+}
+
+export async function pinOcupadoServidor(pin, sucursalId, excluirUsuarioId) {
+  const r = await usuariosAction('pin-ocupado', {
+    pin,
+    sucursalId,
+    excluirUsuarioId,
+  });
+  if (!r.ok) return { ocupado: false, error: r.error };
+  return {
+    ocupado: Boolean(r.ocupado),
+    usuario: r.usuario || null,
+  };
+}
+
+export async function insertUsuarioServidor(payload) {
+  const r = await usuariosAction('insert', { payload });
+  if (!r.ok) return { ok: false, error: r.error, user: null };
+  return { ok: true, user: r.user };
+}
+
+export async function updateUsuarioServidor(id, patch) {
+  const r = await usuariosAction('update', { id, patch });
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true };
+}
+
+export async function updateUsuariosManyServidor(ids, patch) {
+  const r = await usuariosAction('update-many', { ids, patch });
+  if (!r.ok) return { ok: false, error: r.error, ids: [] };
+  return { ok: true, ids: r.ids || ids };
+}
+
+export async function getUsuarioServidor(id) {
+  const r = await usuariosAction('get', { id });
+  if (!r.ok) return { ok: false, error: r.error, user: null };
+  return { ok: true, user: r.user };
+}
+
+export async function deleteUsuarioServidor(id) {
+  const r = await usuariosAction('delete', { id });
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true };
+}
+
+export async function loginRepartidorPinServidor(pin) {
+  const { res, data } = await postJson('/api/auth/repartidor-pin', {
+    pin: String(pin || '').trim(),
+  });
+  if (!res.ok || !data?.ok) {
+    return { user: null, error: data?.error || 'PIN incorrecto.' };
+  }
+  return {
+    user: data.user || null,
+    error: null,
+    recolectorId: data.recolectorId,
+  };
 }

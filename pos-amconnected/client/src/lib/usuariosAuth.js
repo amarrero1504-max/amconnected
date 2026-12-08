@@ -174,40 +174,19 @@ export async function usuarioDesdePinRecolector(supabase, pin) {
   if (!supabase) return { user: null, error: 'Sin conexión a Supabase.' };
   const p = String(pin || '').trim();
   if (!p) return { user: null, error: null };
-  const { data, error } = await supabase.from('repartidores').select('id, nombre, pin, activo');
-  if (error) return { user: null, error: mensajeErrorConsultaUsuarios(error) };
-  const hits = (data || []).filter((r) => r && r.activo !== false && String(r.pin ?? '').trim() === p);
-  if (!hits.length) return { user: null, error: null };
-  if (hits.length > 1) {
-    return { user: null, error: 'Ese PIN de recolector está repetido en Panel RT. Deja uno solo.' };
+  // PIN de repartidor se valida en servidor (no se listan pins en el browser).
+  try {
+    const { loginRepartidorPinServidor } = await import('./serverAuth.js');
+    const r = await loginRepartidorPinServidor(p);
+    if (r.error) return { user: null, error: r.error };
+    if (!r.user) return { user: null, error: null };
+    return { user: r.user, error: null, recolectorId: r.recolectorId };
+  } catch (error) {
+    return {
+      user: null,
+      error: error instanceof Error ? error.message : 'No se pudo validar el PIN.',
+    };
   }
-  const rep = hits[0];
-  const nombre = nombreComparable(rep.nombre);
-  const { data: usuarios, error: errorUsers } = await supabase
-    .from('usuarios')
-    .select('*')
-    .eq('rol', 'Repartidor')
-    .limit(50);
-  if (errorUsers) return { user: null, error: mensajeErrorConsultaUsuarios(errorUsers) };
-  const ligado = (usuarios || []).find((u) => (
-    usuarioEstaActivo(u)
-    && !esAdminPrincipalOculto(u)
-    && nombreComparable(u.nombre) === nombre
-  ));
-  if (ligado) return { user: ligado, error: null, recolectorId: rep.id };
-  return {
-    user: {
-      id: `rt:${rep.id}`,
-      nombre: rep.nombre,
-      rol: 'Repartidor',
-      sucursal_id: 'MAIN',
-      activo: true,
-      repartidor_id: rep.id,
-      es_recolector_rt: true,
-    },
-    error: null,
-    recolectorId: rep.id,
-  };
 }
 
 /** True si el PIN ya lo usa un empleado fijo de esa sucursal. */
@@ -237,7 +216,11 @@ export async function buscarUsuarioPorId(supabase, userId) {
   if (!supabase) return { user: null, error: 'Sin conexión a Supabase.' };
   const id = String(userId || '').trim();
   if (!id) return { user: null, error: 'Usuario inválido.' };
-  const { data, error } = await supabase.from('usuarios').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await supabase
+    .from('usuarios')
+    .select('id, nombre, rol, sucursal_id, activo, tipo_empleado, es_admin_principal, nomina_pagador')
+    .eq('id', id)
+    .maybeSingle();
   if (error) return { user: null, error: error.message };
   if (!data) return { user: null, error: 'Usuario no encontrado.' };
   return rechazarSiInactivo(data);

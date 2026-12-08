@@ -284,7 +284,7 @@ export async function listarRepartidores(supabase) {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from('repartidores')
-    .select('id, nombre, pin, activo')
+    .select('id, nombre, activo')
     .eq('activo', true)
     .order('nombre');
   if (error) throw error;
@@ -293,7 +293,7 @@ export async function listarRepartidores(supabase) {
 
 export async function listarRepartidoresTodos(supabase) {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('repartidores').select('id, nombre, pin, activo').order('nombre');
+  const { data, error } = await supabase.from('repartidores').select('id, nombre, activo').order('nombre');
   if (error) throw error;
   return data || [];
 }
