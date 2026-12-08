@@ -28,12 +28,13 @@ test("SECURE_TABLES del client = ALLOWED_TABLES del proxy", () => {
   assert.deepEqual([...a].sort(), [...b].sort());
 });
 
-test("tablas de dinero/cubre están en la allowlist", () => {
+test("tablas de dinero/cubre/RH están en la allowlist", () => {
   const client = readFileSync(join(root, "client/src/lib/secureTable.js"), "utf8");
   const tables = extractSet(client, "SECURE_TABLES");
   for (const t of [
     "pos_cubre_solicitudes",
     "rh_recontratacion_pins",
+    "rh_empleados",
     "prestamos",
     "prestamos_interarea",
     "vales",
@@ -42,4 +43,13 @@ test("tablas de dinero/cubre están en la allowlist", () => {
   ]) {
     assert.ok(tables.has(t), `falta ${t}`);
   }
+  assert.equal(tables.has("pos_pin_cubre_turno"), false, "pin cubre solo vía API dedicada");
+});
+
+test("proxy permite lectura CT a coberturas y RH", () => {
+  const route = readFileSync(join(root, "src/app/api/secure/table/route.ts"), "utf8");
+  assert.match(route, /CT_READ_TABLES/);
+  assert.match(route, /pos_cubre_solicitudes/);
+  assert.match(route, /rh_empleados/);
+  assert.match(route, /stripRhPii/);
 });

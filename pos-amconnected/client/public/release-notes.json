@@ -1,10 +1,11 @@
 {
-  "title": "Sesión dura y más tablas bajo proxy",
-  "summary": "Producción exige SESSION_PASSWORD y SERVICE_ROLE. Vales, préstamos, coberturas CT y pagarés ya no pasan por la anon key.",
+  "title": "CT en proxy + lockdown RH",
+  "summary": "La app CT vuelve a leer sus coberturas por proxy. RH y el PIN de cubre turno quedan fuera de la anon key.",
   "changes": [
+    "CT móvil: SELECT permitido a sus coberturas y catálogo cubre_turno",
+    "rh_empleados bajo proxy (solo lectura; escrituras por API RH)",
+    "pos_pin_cubre_turno deny-anon; solo /api/secure/cubre-turno",
     "SESSION_PASSWORD y SERVICE_ROLE obligatorios en producción",
-    "Proxy + RLS deny-anon para vales, préstamos, pagarés y coberturas CT",
-    "README y .env.example de arranque",
-    "npm test con smoke de allowlist segura"
+    "Proxy + RLS para vales, préstamos, pagarés y coberturas CT"
   ]
 }

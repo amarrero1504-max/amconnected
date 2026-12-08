@@ -20,6 +20,7 @@ const ALLOWED_TABLES = new Set([
   "pos_autorizacion_turno_fh",
   "pos_cubre_solicitudes",
   "rh_recontratacion_pins",
+  "rh_empleados",
   "prestamos",
   "prestamos_interarea",
   "vales",
@@ -33,13 +34,33 @@ const READ_ONLY_TABLES = new Set([
   "repartidores",
   "clientes_maquinas",
   "pos_autorizacion_turno_fh",
+  "rh_empleados",
 ]);
+
+/** CT móvil: solo SELECT a estas tablas (sus coberturas + catálogo RH mínimo). */
+const CT_READ_TABLES = new Set(["pos_cubre_solicitudes", "rh_empleados"]);
 
 const PIN_COLS: Record<string, string[]> = {
   usuarios: ["pin"],
   clientes_maquinas: ["pin_acceso"],
   repartidores: ["pin"],
 };
+
+const RH_PII_COLS = [
+  "curp",
+  "rfc",
+  "nss",
+  "salario_diario",
+  "direccion",
+  "emergencia_nombre",
+  "emergencia_telefono",
+  "ine_frente_url",
+  "ine_reverso_url",
+  "motivo_baja",
+  "motivo_no_recontratable",
+  "notas_baja",
+  "notas",
+];
 
 type Filter =
   | { op: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "like" | "ilike"; column: string; value: unknown }
@@ -63,12 +84,15 @@ type Body = {
   onConflict?: string;
 };
 
-function stripSecrets(table: string, row: unknown): unknown {
+function stripSecrets(
+  table: string,
+  row: unknown,
+  opts: { stripRhPii?: boolean } = {},
+): unknown {
   if (!row || typeof row !== "object") return row;
-  if (Array.isArray(row)) return row.map((r) => stripSecrets(table, r));
-  const cols = PIN_COLS[table] || [];
-  if (!cols.length) return row;
+  if (Array.isArray(row)) return row.map((r) => stripSecrets(table, r, opts));
   const out: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+  const cols = PIN_COLS[table] || [];
   for (const c of cols) {
     if (c in out) {
       const had = out[c] != null && String(out[c]).length > 0;
@@ -76,7 +100,16 @@ function stripSecrets(table: string, row: unknown): unknown {
       if (c === "pin_acceso") out.tiene_pin_acceso = had;
     }
   }
+  if (opts.stripRhPii && table === "rh_empleados") {
+    for (const c of RH_PII_COLS) delete out[c];
+  }
   return out;
+}
+
+function forceEqFilter(filters: Filter[] | undefined, column: string, value: unknown): Filter[] {
+  const next = (filters || []).filter((f) => !(f && f.column === column && f.op === "eq"));
+  next.push({ op: "eq", column, value });
+  return next;
 }
 
 function sanitizeSelectColumns(table: string, columns: string | undefined): string {
@@ -183,9 +216,7 @@ export async function POST(request: Request) {
   if (!session) {
     return Response.json({ ok: false, error: "Sesión requerida." }, { status: 401 });
   }
-  if (esSesionSocio(session) || esSesionCt(session)) {
-    // Socio/CT: solo lectura limitada de notificaciones propias no aplica aquí;
-    // bloquear tablas privilegiadas.
+  if (esSesionSocio(session)) {
     return Response.json({ ok: false, error: "No autorizado." }, { status: 403 });
   }
 
@@ -193,11 +224,24 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as Body;
     const table = String(body.table || "").trim();
     const method = String(body.method || "select").trim() as Body["method"];
+    const ctSession = esSesionCt(session);
+
     if (!ALLOWED_TABLES.has(table)) {
       return Response.json({ ok: false, error: "Tabla no permitida." }, { status: 400 });
     }
     if (!method || !["select", "insert", "update", "delete", "upsert"].includes(method)) {
       return Response.json({ ok: false, error: "Método no soportado." }, { status: 400 });
+    }
+
+    // CT móvil: solo lectura de sus coberturas y RH (sin PII fiscal/salario).
+    if (ctSession) {
+      if (method !== "select" || !CT_READ_TABLES.has(table)) {
+        return Response.json({ ok: false, error: "No autorizado." }, { status: 403 });
+      }
+      const ctRhId = String(session.ctRhId || "").trim();
+      if (table === "pos_cubre_solicitudes" && !ctRhId) {
+        return Response.json({ ok: false, error: "Sesión CT incompleta." }, { status: 403 });
+      }
     }
 
     if (method !== "select" && READ_ONLY_TABLES.has(table)) {
@@ -226,6 +270,15 @@ export async function POST(request: Request) {
       }
     }
 
+    let filters = body.filters;
+    if (ctSession && table === "pos_cubre_solicitudes") {
+      filters = forceEqFilter(filters, "ct_rh_id", String(session.ctRhId));
+    }
+    if (ctSession && table === "rh_empleados") {
+      // Catálogo CT / lectura propia: no planta completa.
+      filters = forceEqFilter(filters, "tipo_empleado", "cubre_turno");
+    }
+
     const sb = getSupabaseServer();
     const cols = sanitizeSelectColumns(table, body.columns);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -252,7 +305,7 @@ export async function POST(request: Request) {
       if (!body.head) q = q.select(cols === "*" ? "*" : cols);
     }
 
-    q = applyFilters(q, body.filters);
+    q = applyFilters(q, filters);
 
     for (const o of body.order || []) {
       if (!o?.column) continue;
@@ -285,7 +338,7 @@ export async function POST(request: Request) {
 
     return Response.json({
       ok: true,
-      data: stripSecrets(table, data),
+      data: stripSecrets(table, data, { stripRhPii: ctSession }),
       count: count ?? null,
       status: status ?? 200,
       statusText: statusText || "OK",
