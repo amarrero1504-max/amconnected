@@ -46,7 +46,8 @@ export async function POST(request: Request) {
       planCodigo: body?.planCodigo ?? "",
       adminNombre: body?.adminNombre,
       sucursalNombre: body?.sucursalNombre,
-      adminPin: body?.adminPin || "3622",
+      // Sin adminPin: createEmpresa genera uno aleatorio y lo devuelve una sola vez.
+      adminPin: body?.adminPin?.trim() || undefined,
     });
 
     return Response.json(

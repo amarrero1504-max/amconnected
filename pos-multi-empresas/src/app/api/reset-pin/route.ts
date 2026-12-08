@@ -13,8 +13,8 @@ export async function POST(request: Request) {
     const result = await resetEmpresaPin({
       empresaSlug: String(body.empresa ?? ""),
       setupSecret: String(body.setupSecret ?? ""),
-      // Por defecto deja el admin en 3622 (PIN del dueño).
-      pin: body.pin ? String(body.pin) : "3622",
+      // Solo usa PIN del body si el operador lo envía; si no, aleatorio.
+      pin: body.pin ? String(body.pin) : undefined,
       preferAdmin: true,
     });
     return Response.json(
