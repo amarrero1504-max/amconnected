@@ -1,5 +1,6 @@
 import { normalizarCodigoTienda, etiquetaTienda, esCentralAdmin } from '../constants/sucursales.js';
 import { normalizarRol } from './roles.js';
+import { secureFrom } from './secureTable.js';
 
 export function sucursalUsuario(user) {
   const s = user?.sucursal_id;
@@ -209,8 +210,7 @@ export async function buscarUsuarioPorId(supabase, userId) {
   if (!supabase) return { user: null, error: 'Sin conexión a Supabase.' };
   const id = String(userId || '').trim();
   if (!id) return { user: null, error: 'Usuario inválido.' };
-  const { data, error } = await supabase
-    .from('usuarios')
+  const { data, error } = await secureFrom('usuarios')
     .select('id, nombre, rol, sucursal_id, activo, tipo_empleado, es_admin_principal, nomina_pagador')
     .eq('id', id)
     .maybeSingle();

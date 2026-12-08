@@ -7,6 +7,7 @@
 import { esSucursalRuta, listarSucursalesOperativas, normalizarCodigoTienda } from '../constants/sucursales.js';
 import { aliasesDeSesion, aliasesDeVendedor, solicitudEsDelVendedor } from './rutaCxcAprobacion.js';
 import { verificarPinVendedorSesionRuta } from './ventaEnRuta.js';
+import { secureFrom } from './secureTable.js';
 import {
   crearCuentaFinAnio,
   cuentaAbiertaDeTienda,
@@ -33,8 +34,7 @@ export function solicitudAbonoPendiente(s) {
 
 export async function listarRepartidoresParaAbono(supabase) {
   if (!supabase) return { ok: false, data: [], error: 'Sin conexión.' };
-  const { data, error } = await supabase
-    .from('repartidores')
+  const { data, error } = await secureFrom('repartidores')
     .select('id, nombre, activo')
     .eq('activo', true)
     .order('nombre');

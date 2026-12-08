@@ -1,5 +1,6 @@
 import { mostrarNotificacionDispositivo, puedeRecibirNotificacionesDispositivo, intervaloMonitorNotificacionesMs } from './notificacionesDispositivo.js';
 import { dispararPushRemoto } from './webPush.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_NOTIF =
   'Faltan notificaciones de contabilidad. Ejecuta supabase/fix_vales_prestamos_aprobaciones.sql';
@@ -35,11 +36,11 @@ export async function crearNotificacion(supabase, row, opts = {}) {
   };
   if (areaBuzon) payload.area_buzon = areaBuzon;
 
-  let { data, error } = await supabase.from('contabilidad_notificaciones').insert([payload]).select('id').single();
+  let { data, error } = await secureFrom('contabilidad_notificaciones').insert([payload]).select('id').single();
   // Columna area_buzon aún no migrada: reintentar sin ella.
   if (error && areaBuzon && /area_buzon|schema cache|column/i.test(String(error.message || ''))) {
     delete payload.area_buzon;
-    ({ data, error } = await supabase.from('contabilidad_notificaciones').insert([payload]).select('id').single());
+    ({ data, error } = await secureFrom('contabilidad_notificaciones').insert([payload]).select('id').single());
   }
   if (error && faltaTabla(error)) return { ok: true, id: null, aviso: AVISO_FALTA_NOTIF };
   if (error) return { ok: false, error: error.message };
@@ -88,8 +89,7 @@ export async function listarNotificacionesPendientes(supabase, opts = {}) {
   if (!supabase) return { data: [], error: null };
   const { sucursal, tipos, limit = 50, todasTiendas = false } = opts;
   const build = (cols) => {
-    let q = supabase
-      .from('contabilidad_notificaciones')
+    let q = secureFrom('contabilidad_notificaciones')
       .select(cols)
       .eq('estado', 'pendiente')
       .order('created_at', { ascending: false })
@@ -114,8 +114,7 @@ export async function contarNotificacionesPendientes(supabase, opts = {}) {
 
 export async function marcarNotificacionAtendida(supabase, refTabla, refId, atendidaPor) {
   if (!supabase || !refId) return { ok: true };
-  const { error } = await supabase
-    .from('contabilidad_notificaciones')
+  const { error } = await secureFrom('contabilidad_notificaciones')
     .update({
       estado: 'atendida',
       leida: true,
@@ -132,8 +131,7 @@ export async function marcarNotificacionAtendida(supabase, refTabla, refId, aten
 
 export async function marcarNotificacionAtendidaPorId(supabase, id, atendidaPor) {
   if (!supabase || !id) return { ok: true };
-  const { error } = await supabase
-    .from('contabilidad_notificaciones')
+  const { error } = await secureFrom('contabilidad_notificaciones')
     .update({
       estado: 'atendida',
       leida: true,
@@ -150,8 +148,7 @@ export async function marcarNotificacionAtendidaPorId(supabase, id, atendidaPor)
 export async function listarHistorialNotificaciones(supabase, opts = {}) {
   if (!supabase) return { data: [], error: null };
   const { sucursal, todasTiendas = false, limit = 80, tipos } = opts;
-  let q = supabase
-    .from('contabilidad_notificaciones')
+  let q = secureFrom('contabilidad_notificaciones')
     .select('*')
     .order('created_at', { ascending: false })
     .limit(limit);

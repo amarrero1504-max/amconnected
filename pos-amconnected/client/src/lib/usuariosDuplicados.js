@@ -1,4 +1,5 @@
 import { etiquetaTienda, normalizarCodigoTienda } from '../constants/sucursales.js';
+import { secureFrom } from './secureTable.js';
 import {
   nombresMismaPersona,
   normalizarNombrePersona,
@@ -132,7 +133,7 @@ export async function listarUsuariosParaConflictoAlta(supabase) {
     'id, nombre, activo, sucursal_id, rol, tipo_empleado',
   ];
   for (const cols of intentos) {
-    const { data, error } = await supabase.from('usuarios').select(cols).limit(5000);
+    const { data, error } = await secureFrom('usuarios').select(cols).limit(5000);
     if (!error) return { ok: true, usuarios: data || [] };
     if (!String(error.message || '').includes('column')) {
       return { ok: false, error: error.message, usuarios: [] };

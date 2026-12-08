@@ -3,6 +3,7 @@ import { esCentralAdmin, etiquetaTienda, listarSucursalesParaUI, normalizarCodig
 import { buscarUsuarioPorPinYSucursal, esPersonalCentralAdmin, mensajePinSucursalIncorrecta } from '../lib/usuariosAuth.js';
 import { evaluarVinculoDispositivo } from '../lib/dispositivoUsuario.js';
 import { usuarioAutorizadoChecador, estiloTurnoMarcaje, estiloTipoMarcaje, estiloPorTurno, leerTurnos } from '../lib/turnos.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   actualizarMarcajeAsistencia,
   crearMarcajeAsistencia,
@@ -348,13 +349,12 @@ export default function Checador({ inventario, supabase, sucursal, user, sucursa
     (async () => {
       const tienda = veTodasTiendas ? (filtroTiendaHist || sucursal) : sucursal;
       if (!tienda) return;
-      const res = await supabase
-        .from('usuarios')
+      const res = await secureFrom('usuarios')
         .select('id,nombre,rol,sucursal_id,activo,es_admin_principal')
         .eq('sucursal_id', tienda)
         .order('nombre');
       const data = res.error && /activo|es_admin_principal/i.test(String(res.error.message || ''))
-        ? (await supabase.from('usuarios').select('id,nombre,rol,sucursal_id').eq('sucursal_id', tienda).order('nombre')).data
+        ? (await secureFrom('usuarios').select('id,nombre,rol,sucursal_id').eq('sucursal_id', tienda).order('nombre')).data
         : res.data;
       if (ok) {
         setEmpleadosTienda((data || []).filter((e) => e?.activo !== false && e?.es_admin_principal !== true && !esFichaAmrAlias(e)));

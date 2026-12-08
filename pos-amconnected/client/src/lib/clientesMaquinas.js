@@ -5,6 +5,7 @@
 import { hoyYmdNogales } from './corteCaja.js';
 import { registrarEgresoContVirtual } from './contVirtualEgresos.js';
 import { registrarIngresoContVirtual } from './contVirtualIngresos.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_CLIENTES_MAQUINAS =
   'Ejecuta supabase/fix_clientes_maquinas.sql en Supabase para habilitar Socio 3B.';
@@ -287,8 +288,7 @@ export async function listarClientesMaquinas(supabase, { soloActivos = true } = 
     return { data: lista.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')) };
   }
 
-  let q = supabase
-    .from('clientes_maquinas')
+  let q = secureFrom('clientes_maquinas')
     .select(COLS_CLIENTE_SIN_PIN)
     .order('nombre', { ascending: true });
   if (soloActivos) q = q.eq('activo', true);
@@ -300,7 +300,7 @@ export async function listarClientesMaquinas(supabase, { soloActivos = true } = 
       return { data: lista, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
     }
     // Fallback si faltan columnas opcionales: select * y strip.
-    const r2 = await supabase.from('clientes_maquinas').select('*').order('nombre', { ascending: true });
+    const r2 = await secureFrom('clientes_maquinas').select('*').order('nombre', { ascending: true });
     if (!r2.error) {
       let lista = (r2.data || []).map(sinPinAcceso);
       if (soloActivos) lista = lista.filter((c) => c.activo !== false);
@@ -319,7 +319,7 @@ export async function obtenerClienteMaquinas(supabase, idOrSlug) {
     const found = lista.find((c) => String(c.id) === key || String(c.slug) === key.toLowerCase());
     return { data: found || null };
   }
-  let q = supabase.from('clientes_maquinas').select(COLS_CLIENTE_SIN_PIN);
+  let q = secureFrom('clientes_maquinas').select(COLS_CLIENTE_SIN_PIN);
   q = key.includes('-') && key.length < 40 && !key.includes(' ')
     ? q.or(`id.eq.${key},slug.eq.${key.toLowerCase()}`)
     : q.eq('id', key);
@@ -330,7 +330,7 @@ export async function obtenerClienteMaquinas(supabase, idOrSlug) {
       return { data: lista.find((c) => String(c.id) === key || c.slug === key.toLowerCase()) || null, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
     }
     // fallback: by slug (strip pin)
-    const bySlug = await supabase.from('clientes_maquinas').select('*').eq('slug', key.toLowerCase()).maybeSingle();
+    const bySlug = await secureFrom('clientes_maquinas').select('*').eq('slug', key.toLowerCase()).maybeSingle();
     if (!bySlug.error) return { data: sinPinAcceso(bySlug.data) };
     return { data: null, error: error.message };
   }
@@ -486,8 +486,7 @@ export async function obtenerClientePorUsuarioId(supabase, usuarioId) {
     );
     return { data: found || null };
   }
-  const { data, error } = await supabase
-    .from('clientes_maquinas')
+  const { data, error } = await secureFrom('clientes_maquinas')
     .select('*')
     .eq('usuario_id', uid)
     .eq('activo', true)
@@ -695,7 +694,7 @@ export async function inyectarMonedaVirtualCliente(supabase, cliente, { montoBas
     return { ok: true, data: { ...row, id }, calc, aviso: !supabase ? AVISO_FALTA_CLIENTES_MAQUINAS : null };
   }
 
-  const { data, error } = await supabase.from('clientes_maquinas_moneda').insert([row]).select('*').single();
+  const { data, error } = await secureFrom('clientes_maquinas_moneda').insert([row]).select('*').single();
   if (error) {
     if (faltaTabla(error)) {
       const id = `local-mon-${Date.now()}`;
@@ -718,8 +717,7 @@ export async function listarMonedaCliente(supabase, clienteId, { limite = 50 } =
         .slice(0, limite),
     };
   }
-  const { data, error } = await supabase
-    .from('clientes_maquinas_moneda')
+  const { data, error } = await secureFrom('clientes_maquinas_moneda')
     .select('*')
     .eq('cliente_id', clienteId)
     .order('created_at', { ascending: false })

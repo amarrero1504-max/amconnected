@@ -4,6 +4,7 @@ import { enRangoYmd } from './fechas.js';
 import { estadoVentanaRecoleccion } from './ventanaRecoleccion.js';
 import { leerCandadoPostLiquidacion } from './candadoPostLiquidacion.js';
 import { crearNotificacion, TIPOS_NOTIF } from './contabilidadNotificaciones.js';
+import { secureFrom } from './secureTable.js';
 
 /** Traspasos de mercancía: efectivo, crédito pendiente y crédito ya cobrado. */
 export const TIPO_COBRO_CREDITO = 'Cobro Crédito';
@@ -116,8 +117,7 @@ function errorSiVentanaRecoleccionCerrada() {
 /** Última liquidación sellada del recolector (cualquier día). */
 export async function ultimaLiquidacionRepartidor(supabase, repartidorId) {
   if (!supabase || !repartidorId) return null;
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('fecha_liquidacion')
     .eq('repartidor_id', repartidorId)
     .eq('estatus', 'Liquidado')
@@ -164,8 +164,7 @@ export async function errorSiEfectivoNoPermitido(supabase, repartidorId) {
 async function notificarCobroPostLiquidacion(supabase, { repartidorId, tienda, monto, detalle, refId }) {
   if (!supabase || !repartidorId) return;
   try {
-    const { data: ultima, error } = await supabase
-      .from('transito_efectivo')
+    const { data: ultima, error } = await secureFrom('transito_efectivo')
       .select('fecha_liquidacion')
       .eq('repartidor_id', repartidorId)
       .eq('estatus', 'Liquidado')
@@ -178,7 +177,7 @@ async function notificarCobroPostLiquidacion(supabase, { repartidorId, tienda, m
 
     const repNombre = await (async () => {
       try {
-        const { data } = await supabase.from('repartidores').select('nombre').eq('id', repartidorId).maybeSingle();
+        const { data } = await secureFrom('repartidores').select('nombre').eq('id', repartidorId).maybeSingle();
         return data?.nombre || 'Recolector';
       } catch {
         return 'Recolector';
@@ -213,8 +212,7 @@ export function filtrarMovimientosPorFecha(movs, { desde, hasta, diaDe = 'recole
 
 /** Liquidaciones selladas de un recolector (filtro por fecha de liquidación). */
 export async function listarLiquidacionesRepartidor(supabase, repartidorId, { desde, hasta } = {}) {
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, estatus, fecha_liquidacion, usuario_liquida',
     )
@@ -282,8 +280,7 @@ function isoRangoDia(inicioClave, finClave) {
 
 export async function listarRepartidores(supabase) {
   if (!supabase) return [];
-  const { data, error } = await supabase
-    .from('repartidores')
+  const { data, error } = await secureFrom('repartidores')
     .select('id, nombre, activo')
     .eq('activo', true)
     .order('nombre');
@@ -293,7 +290,7 @@ export async function listarRepartidores(supabase) {
 
 export async function listarRepartidoresTodos(supabase) {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('repartidores').select('id, nombre, activo').order('nombre');
+  const { data, error } = await secureFrom('repartidores').select('id, nombre, activo').order('nombre');
   if (error) throw error;
   return data || [];
 }
@@ -500,8 +497,7 @@ export async function consultarRegistrosServicioTienda(supabase, tienda, clave, 
     'CFE-PENDIENTE',
   ];
   const sucs = sucursalesEquivalentesControlEfectivo(tienda);
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, num_traspaso, monto, fecha_hora, estatus, foto_url, cajero_nombre')
     .in('sucursal_origen', sucs)
     .eq('tipo_movimiento', 'Cobro Servicio')
@@ -584,7 +580,7 @@ export async function registrarCobroServicio(supabase, { tienda, repartidorId, c
     servicioEtiqueta: srv.nombre,
     nota: `Cobro ${srv.nombre} ${fmtFechaClave(fechaClaveDesdeIso(ahoraIsoNogales()))}`,
   });
-  const { data: inserted, error } = await supabase.from('transito_efectivo').insert(datos).select('id').single();
+  const { data: inserted, error } = await secureFrom('transito_efectivo').insert(datos).select('id').single();
   if (error) return { ok: false, error: error.message };
   try {
     await notificarCobroPostLiquidacion(supabase, {
@@ -615,7 +611,7 @@ export async function registrarServicioNoCobrado(supabase, { tienda, repartidorI
     nota: `NO COBRADO: ${motivo.trim()}`,
     estatus: 'Por Cobrar',
   });
-  const { error } = await supabase.from('transito_efectivo').insert(datos);
+  const { error } = await secureFrom('transito_efectivo').insert(datos);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
@@ -643,8 +639,7 @@ export function construirDatosTraspaso({ tienda, repartidorId, cajero, folio, mo
 export async function buscarTraspasosPorFolios(supabase, folios) {
   const limpios = [...new Set(folios.map(normalizarFolio).filter(Boolean))];
   if (!limpios.length) return {};
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, num_traspaso, estatus, tipo_movimiento, monto, sucursal_origen')
     .in('num_traspaso', limpios)
     .in('tipo_movimiento', TIPOS_TRASPASO);
@@ -717,8 +712,7 @@ export async function registrarTraspasos(supabase, filas, opts) {
     }),
   );
 
-  const { data: inserted, error } = await supabase
-    .from('transito_efectivo')
+  const { data: inserted, error } = await secureFrom('transito_efectivo')
     .insert(registros)
     .select('id, monto, num_traspaso, sucursal_origen, cajero_nombre, repartidor_id');
   if (error) return { ok: false, error: error.message };
@@ -748,7 +742,7 @@ export async function registrarTraspasos(supabase, filas, opts) {
     try {
       let repNombre = repartidorId || 'Repartidor';
       try {
-        const { data: rep } = await supabase.from('repartidores').select('nombre').eq('id', repartidorId).maybeSingle();
+        const { data: rep } = await secureFrom('repartidores').select('nombre').eq('id', repartidorId).maybeSingle();
         if (rep?.nombre) repNombre = rep.nombre;
       } catch {
         /* ignore */
@@ -784,8 +778,7 @@ export async function registrarTraspasos(supabase, filas, opts) {
 export async function listarCreditosPendientes(supabase, tienda) {
   if (!supabase || !tienda) return [];
   const sucs = sucursalesEquivalentesControlEfectivo(tienda);
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, num_traspaso, monto, cajero_nombre, fecha_hora, descripcion_gasto, sucursal_origen')
     .in('sucursal_origen', sucs)
     .eq('estatus', 'Por Cobrar')
@@ -861,8 +854,7 @@ export async function cobrarCreditosSeleccionados(supabase, { ids, repartidorId,
   const foliosLista = sel.map((p) => `${p.num_traspaso}: ${fmtMonto(p.monto)}`).join(', ');
   const gastosIds = [];
   for (const p of sel) {
-    const { error } = await supabase
-      .from('transito_efectivo')
+    const { error } = await secureFrom('transito_efectivo')
       .update({
         estatus: 'En Tránsito',
         repartidor_id: repartidorId,
@@ -912,8 +904,7 @@ export async function cobrarCreditosSeleccionados(supabase, { ids, repartidorId,
 }
 
 export async function listarEnTransitoPorRepartidor(supabase, repartidorId) {
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, repartidor_id, repartidores(nombre)',
     )
@@ -984,8 +975,7 @@ export async function resumenMercanciaEnTransitoPorRepartidor(supabase, repartid
  */
 export async function listarCobrosServicioEnTransito(supabase, { repartidorId = null } = {}) {
   if (!supabase) return [];
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, repartidor_id, repartidores(nombre)',
     )
@@ -1033,8 +1023,7 @@ export function agruparCobrosServicioPorTienda(movimientos = []) {
 /** Todo el efectivo en tránsito (todas las tiendas / recolectores). */
 export async function listarTodoEnTransito(supabase, { repartidorId } = {}) {
   if (!supabase) return [];
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto',
     )
@@ -1356,8 +1345,7 @@ export async function liquidarCobrosServicioEnTransito(supabase, {
 
   let rows = movimientos || [];
   if (!rows.length) {
-    const { data, error } = await supabase
-      .from('transito_efectivo')
+    const { data, error } = await secureFrom('transito_efectivo')
       .select(
         'id, sucursal_origen, cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, repartidor_id, repartidores(nombre)',
       )
@@ -1419,11 +1407,11 @@ export async function liquidarMovimientos(supabase, {
 
   let montoTotal = Number(montoLiquidacion) || 0;
   if (montoTotal <= 0) {
-    const { data: rowsMonto } = await supabase.from('transito_efectivo').select('monto').in('id', ids);
+    const { data: rowsMonto } = await secureFrom('transito_efectivo').select('monto').in('id', ids);
     montoTotal = (rowsMonto || []).reduce((a, r) => a + Number(r.monto || 0), 0);
   }
 
-  const { data: rowsPrev } = await supabase.from('transito_efectivo').select('id, repartidor_id, foto_url').in('id', ids);
+  const { data: rowsPrev } = await secureFrom('transito_efectivo').select('id, repartidor_id, foto_url').in('id', ids);
   const repartidorIds = [...new Set((rowsPrev || []).map((r) => r.repartidor_id).filter(Boolean))];
 
   // Snapshot de gastos activos ANTES de sellar recolecciones (luego lastLiq cambia).
@@ -1439,8 +1427,7 @@ export async function liquidarMovimientos(supabase, {
   for (const id of ids) {
     const prev = (rowsPrev || []).find((r) => r.id === id);
     const bitacora = [prev?.foto_url, sello].filter(Boolean).join(' | ');
-    const { error } = await supabase
-      .from('transito_efectivo')
+    const { error } = await secureFrom('transito_efectivo')
       .update({
         estatus: 'Liquidado',
         usuario_liquida: adminNombre,
@@ -1505,8 +1492,7 @@ export async function liquidarMovimientos(supabase, {
 }
 
 export async function listarAlertasRecoleccion(supabase) {
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, sucursal_origen, num_traspaso, monto, repartidor_id, repartidores(nombre)')
     .eq('estatus', 'En Tránsito')
     .eq('usuario_liquida', 'No Leído')
@@ -1517,7 +1503,7 @@ export async function listarAlertasRecoleccion(supabase) {
 }
 
 export async function marcarAlertaVista(supabase, id) {
-  const { error } = await supabase.from('transito_efectivo').update({ usuario_liquida: '' }).eq('id', id);
+  const { error } = await secureFrom('transito_efectivo').update({ usuario_liquida: '' }).eq('id', id);
   if (error) throw error;
 }
 
@@ -1541,8 +1527,7 @@ function filaTiendaVacia(tienda) {
 /** Movimientos de recolección/traspaso para reportes contables. */
 export async function listarMovimientosRecoleccionContabilidad(supabase, { desde, hasta, estatus, repartidorId, tienda } = {}) {
   if (!supabase) return [];
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, estatus, descripcion_gasto, fecha_liquidacion, usuario_liquida',
     )
@@ -1622,8 +1607,7 @@ export function inicioMesClaveNogales() {
 /** Todos los movimientos (incluye gastos) para administración. */
 export async function listarMovimientosTransitoAdmin(supabase, { desde, hasta, repartidorId, tienda, limite = 200 } = {}) {
   if (!supabase) return [];
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, estatus, descripcion_gasto, foto_url',
     )
@@ -1640,15 +1624,14 @@ export async function listarMovimientosTransitoAdmin(supabase, { desde, hasta, r
 
 export async function eliminarMovimientoTransito(supabase, id) {
   if (!id) return { ok: false, error: 'Registro inválido.' };
-  const { error } = await supabase.from('transito_efectivo').delete().eq('id', id);
+  const { error } = await secureFrom('transito_efectivo').delete().eq('id', id);
   if (error) return { ok: false, error: error.message };
   return { ok: true };
 }
 
 export async function saldoEnTransitoRepartidor(supabase, repartidorId, opts = {}) {
   const { descontarGastosAceptados = true } = opts;
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, monto, tipo_movimiento, estatus, num_traspaso, sucursal_origen, fecha_hora')
     .eq('repartidor_id', repartidorId)
     .in('estatus', ['En Tránsito', 'Por Aceptar']);
@@ -1685,8 +1668,7 @@ export async function saldoEnTransitoRepartidor(supabase, repartidorId, opts = {
 /** Gastos autorizados por contabilidad, pendientes de aceptación del recolector. */
 export async function listarGastosPendientesRecolector(supabase, repartidorId) {
   if (!supabase || !repartidorId) return [];
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, cajero_nombre, monto, fecha_hora, num_traspaso, descripcion_gasto, repartidor_id, repartidores(nombre)',
     )
@@ -1701,8 +1683,7 @@ export async function listarGastosPendientesRecolector(supabase, repartidorId) {
 /** Gastos aceptados por el recolector (descuentan del efectivo en tránsito). */
 export async function listarGastosLiquidadosRecolector(supabase, { repartidorId } = {}) {
   if (!supabase) return [];
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, estatus, fecha_liquidacion, usuario_liquida',
     )
@@ -1722,8 +1703,7 @@ export async function listarGastosLiquidadosRecolector(supabase, { repartidorId 
  */
 export async function listarGastosActivosParaLiquidacion(supabase, repartidorId) {
   if (!supabase || !repartidorId) return [];
-  const { data: lastRows, error: e1 } = await supabase
-    .from('transito_efectivo')
+  const { data: lastRows, error: e1 } = await secureFrom('transito_efectivo')
     .select('fecha_liquidacion')
     .eq('repartidor_id', repartidorId)
     .eq('estatus', 'Liquidado')
@@ -1734,8 +1714,7 @@ export async function listarGastosActivosParaLiquidacion(supabase, repartidorId)
   if (e1) throw e1;
   const lastLiq = lastRows?.[0] || null;
 
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, estatus, fecha_liquidacion, usuario_liquida, foto_url, evidencia_url',
     )
@@ -1748,8 +1727,7 @@ export async function listarGastosActivosParaLiquidacion(supabase, repartidorId)
   }
   let { data, error } = await q;
   if (error && /evidencia_url|column|schema cache/i.test(String(error.message || ''))) {
-    q = supabase
-      .from('transito_efectivo')
+    q = secureFrom('transito_efectivo')
       .select(
         'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, descripcion_gasto, estatus, fecha_liquidacion, usuario_liquida, foto_url',
       )
@@ -1790,11 +1768,10 @@ function bitacoraTextoGasto(fotoUrl, descripcion, sufijo) {
  */
 export async function listarGastosActivosGlobales(supabase) {
   if (!supabase) return [];
-  const { data: reps, error } = await supabase.from('repartidores').select('id').eq('activo', true);
+  const { data: reps, error } = await secureFrom('repartidores').select('id').eq('activo', true);
   if (error) {
     // Fallback: repartidores con tránsito o gastos
-    const { data: rows } = await supabase
-      .from('transito_efectivo')
+    const { data: rows } = await secureFrom('transito_efectivo')
       .select('repartidor_id')
       .eq('tipo_movimiento', 'Gasto')
       .eq('estatus', 'Liquidado')
@@ -1821,12 +1798,11 @@ export async function listarGastosActivosGlobales(supabase) {
  */
 export async function sellarGastosHuerfanosPrevios(supabase, { adminNombre = 'Sistema' } = {}) {
   if (!supabase) return { ok: false, error: 'Sin conexión.', count: 0 };
-  const { data: reps } = await supabase.from('repartidores').select('id');
+  const { data: reps } = await secureFrom('repartidores').select('id');
   let count = 0;
   for (const r of reps || []) {
     const rid = r.id;
-    const { data: lastRows } = await supabase
-      .from('transito_efectivo')
+    const { data: lastRows } = await secureFrom('transito_efectivo')
       .select('fecha_liquidacion')
       .eq('repartidor_id', rid)
       .eq('estatus', 'Liquidado')
@@ -1837,8 +1813,7 @@ export async function sellarGastosHuerfanosPrevios(supabase, { adminNombre = 'Si
     const lastLiq = lastRows?.[0]?.fecha_liquidacion;
     if (!lastLiq) continue;
 
-    const { data: gastos } = await supabase
-      .from('transito_efectivo')
+    const { data: gastos } = await secureFrom('transito_efectivo')
       .select('id, foto_url, descripcion_gasto, fecha_liquidacion')
       .eq('repartidor_id', rid)
       .eq('tipo_movimiento', 'Gasto')
@@ -1883,8 +1858,7 @@ export async function marcarGastosAplicadosEnLiquidacion(supabase, { gastos = []
       g.descripcion_gasto,
       `| LIQ_APLICADA ${tLiq} · ${adminNombre || ''}`,
     );
-    const { error } = await supabase
-      .from('transito_efectivo')
+    const { error } = await secureFrom('transito_efectivo')
       .update({
         fecha_liquidacion: tLiq,
         foto_url: bitacora,
@@ -1923,7 +1897,7 @@ export async function registrarGastoRecolector(supabase, { repartidorId, monto, 
     fecha_hora: ahoraIsoNogales(),
     usuario_liquida: 'Pendiente',
   };
-  const { error } = await supabase.from('transito_efectivo').insert(datos);
+  const { error } = await secureFrom('transito_efectivo').insert(datos);
   if (error) return { ok: false, error: error.message };
   return { ok: true, recolector: rep?.nombre, pendiente: true };
 }
@@ -1988,7 +1962,7 @@ export async function registrarGastoRutaConEvidencia(supabase, {
     usuario_liquida: quien,
   };
 
-  let { data, error } = await supabase.from('transito_efectivo').insert([datos]).select('id, num_traspaso, monto, descripcion_gasto').single();
+  let { data, error } = await secureFrom('transito_efectivo').insert([datos]).select('id, num_traspaso, monto, descripcion_gasto').single();
   if (error && /evidencia_url|column|schema cache/i.test(String(error.message || ''))) {
     return {
       ok: false,
@@ -2014,8 +1988,7 @@ export async function registrarGastoRutaConEvidencia(supabase, {
 /** Últimos gastos de un repartidor (ruta + panel RT) para el submódulo. */
 export async function listarGastosRutaRecientes(supabase, { repartidorId = null, limit = 40 } = {}) {
   if (!supabase) return { data: [], error: null };
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(
       'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, descripcion_gasto, estatus, fecha_liquidacion, foto_url, evidencia_url',
     )
@@ -2025,8 +1998,7 @@ export async function listarGastosRutaRecientes(supabase, { repartidorId = null,
   if (repartidorId) q = q.eq('repartidor_id', repartidorId);
   let { data, error } = await q;
   if (error && /evidencia_url|column|schema cache/i.test(String(error.message || ''))) {
-    q = supabase
-      .from('transito_efectivo')
+    q = secureFrom('transito_efectivo')
       .select(
         'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, descripcion_gasto, estatus, fecha_liquidacion, foto_url',
       )
@@ -2042,8 +2014,7 @@ export async function listarGastosRutaRecientes(supabase, { repartidorId = null,
 
 export async function aceptarGastosRecolector(supabase, { ids, repartidorId, recolectorNombre }) {
   if (!ids?.length) return { ok: false, error: 'Selecciona al menos un gasto.' };
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, monto, estatus, tipo_movimiento, repartidor_id, descripcion_gasto, foto_url')
     .in('id', ids)
     .eq('repartidor_id', repartidorId)
@@ -2056,8 +2027,7 @@ export async function aceptarGastosRecolector(supabase, { ids, repartidorId, rec
   // No descuenta del saldo visible del recolector; el impacto es solo en liquidación.
   const ahora = ahoraIsoNogales();
   for (const row of rows) {
-    const { error: upErr } = await supabase
-      .from('transito_efectivo')
+    const { error: upErr } = await secureFrom('transito_efectivo')
       .update({
         estatus: 'Liquidado',
         usuario_liquida: recolectorNombre || 'Recolector',
@@ -2077,8 +2047,7 @@ export async function aceptarGastosRecolector(supabase, { ids, repartidorId, rec
 
 export async function cancelarGastoPendiente(supabase, id) {
   if (!id) return { ok: false, error: 'Gasto inválido.' };
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, estatus, tipo_movimiento')
     .eq('id', id)
     .maybeSingle();
@@ -2086,7 +2055,7 @@ export async function cancelarGastoPendiente(supabase, id) {
   if (!data || data.tipo_movimiento !== 'Gasto' || data.estatus !== 'Por Aceptar') {
     return { ok: false, error: 'Solo se pueden cancelar gastos pendientes de aceptación.' };
   }
-  const { error: delErr } = await supabase.from('transito_efectivo').delete().eq('id', id);
+  const { error: delErr } = await secureFrom('transito_efectivo').delete().eq('id', id);
   if (delErr) return { ok: false, error: delErr.message };
   return { ok: true };
 }
@@ -2101,8 +2070,7 @@ export async function liberarEfectivoRepartidor(supabase, {
 }) {
   let movs = [];
   if (ids?.length) {
-    const { data, error } = await supabase
-      .from('transito_efectivo')
+    const { data, error } = await secureFrom('transito_efectivo')
       .select('id, monto, estatus, tipo_movimiento')
       .in('id', ids)
       .eq('repartidor_id', repartidorId)

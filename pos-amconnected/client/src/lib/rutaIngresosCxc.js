@@ -15,6 +15,7 @@ import { montosPagoDesdeVentaRuta, ventaPendienteRecepcion } from './compraGasto
 import { esCargoPendienteCxc, listarMovimientosCxc, esCargoDesdeRecoleccion } from './rutaCxc.js';
 import { precioCompraCatalogo, disponibleEnLineaCarga, listarCargasRuta, lineasDeVariasCargas } from './ventaEnRuta.js';
 import { listarCamionesRuta, etiquetaCamion } from './rutaCamiones.js';
+import { secureFrom } from './secureTable.js';
 import {
   tiendaDeVentaRuta,
   ventaCancelada,
@@ -692,11 +693,11 @@ export async function cargarAnalisisIngresosRuta(supabase, { desde, hasta, sucur
   const [ventasRes, cxcRes, transitoRes, pendienteRes, cargasRes, camionesRes] = await Promise.all([
     listarVentasRutaPorRango(supabase, { desde, hasta }),
     listarMovimientosCxc(supabase, { todos: true }),
-    paginar(() => supabase.from('transito_efectivo')
+    paginar(() => secureFrom('transito_efectivo')
       .select('id, monto, estatus, tipo_movimiento, fecha_hora, repartidor_id, sucursal_origen, num_traspaso')
       .in('tipo_movimiento', ['Venta Ruta', 'Cobro Crédito', 'Gasto'])
       .gte('fecha_hora', ini).lte('fecha_hora', fin).order('fecha_hora', { ascending: false })),
-    paginar(() => supabase.from('transito_efectivo')
+    paginar(() => secureFrom('transito_efectivo')
       .select('id, monto, estatus, tipo_movimiento, fecha_hora, repartidor_id, sucursal_origen')
       .in('tipo_movimiento', ['Venta Ruta', 'Cobro Crédito'])
       .eq('estatus', 'En Tránsito').order('fecha_hora', { ascending: false })),

@@ -4,6 +4,7 @@ import FabIeMovible from '../components/FabIeMovible.jsx';
 import PanelArrendatarios from '../components/PanelArrendatarios.jsx';
 import { listarSucursales, listarSucursalesOperativas, etiquetaTienda, normalizarCodigoTienda } from '../constants/sucursales.js';
 import { puedeGestionarUsuarios, normalizarRol, listarTodosLosRoles } from '../lib/roles.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   EVENTO_BENEFICIARIOS_EXTERNOS,
   crearArrendatario,
@@ -1323,7 +1324,7 @@ export default function ContVirtual({ supabase, user, libro = 'antonio', sucursa
       'id, nombre, rol, sucursal_id, activo',
     ];
     for (const cols of intentos) {
-      const { data, error } = await supabase.from('usuarios').select(cols).order('nombre');
+      const { data, error } = await secureFrom('usuarios').select(cols).order('nombre');
       if (!error) {
         setUsuariosCat(data || []);
         return;

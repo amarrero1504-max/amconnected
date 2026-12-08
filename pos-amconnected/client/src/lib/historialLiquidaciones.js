@@ -1,4 +1,5 @@
 import { esCreditoCobrado } from './recoleccionTipos.js';
+import { secureFrom } from './secureTable.js';
 
 const TIPOS_MERCANCIA = new Set(['Recolección', 'Entrega Crédito', 'Cobro Crédito', 'Venta Ruta']);
 
@@ -126,8 +127,7 @@ async function leerPaginas(armarConsulta) {
 /** Filas selladas (movimientos + gastos aplicados) de todos los recolectores en el periodo. */
 export async function listarFilasLiquidadasGlobal(supabase, { desde, hasta } = {}) {
   return leerPaginas(() => {
-    let q = supabase
-      .from('transito_efectivo')
+    let q = secureFrom('transito_efectivo')
       .select(COLS_LIQ)
       .not('fecha_liquidacion', 'is', null)
       .order('fecha_liquidacion', { ascending: false });
@@ -139,8 +139,7 @@ export async function listarFilasLiquidadasGlobal(supabase, { desde, hasta } = {
 
 /** Última liquidación sellada (sin importar el filtro de periodo). */
 export async function listarUltimaLiquidacionGlobal(supabase) {
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('fecha_liquidacion, repartidor_id')
     .eq('estatus', 'Liquidado')
     .not('fecha_liquidacion', 'is', null)
@@ -149,8 +148,7 @@ export async function listarUltimaLiquidacionGlobal(supabase) {
   if (error) throw error;
   const ref = data?.[0];
   if (!ref) return null;
-  let q = supabase
-    .from('transito_efectivo')
+  let q = secureFrom('transito_efectivo')
     .select(COLS_LIQ)
     .eq('fecha_liquidacion', ref.fecha_liquidacion);
   q = ref.repartidor_id ? q.eq('repartidor_id', ref.repartidor_id) : q.is('repartidor_id', null);

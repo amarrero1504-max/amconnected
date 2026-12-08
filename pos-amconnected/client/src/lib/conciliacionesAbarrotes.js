@@ -9,6 +9,7 @@ import { inicioDia, finDia, hoyYmdNogales } from './corteCaja.js';
 import { esCategoriaProveedores } from './corteContabilidad/catalogoGastos.js';
 import { proveedorDesdeGastoCorte } from './ieAbarrotesProveedores.js';
 import { normalizarNombreProveedorClave } from './proveedorEntregas.js';
+import { secureFrom } from './secureTable.js';
 import {
   fmtMonto,
   listarRepartidores,
@@ -249,8 +250,7 @@ export async function cargarDatosConciliacion(supabase, {
 
   const [transitoRes, gastosCorteRes, cierresRes, repsRes, creditosRes] = await Promise.all([
     (async () => {
-      let q = supabase
-        .from('transito_efectivo')
+      let q = secureFrom('transito_efectivo')
         .select(
           'id, sucursal_origen, repartidor_id, repartidores(nombre), cajero_nombre, monto, fecha_hora, num_traspaso, tipo_movimiento, estatus, descripcion_gasto, fecha_liquidacion, usuario_liquida, foto_url',
         )

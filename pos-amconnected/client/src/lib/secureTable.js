@@ -187,6 +187,15 @@ function createBuilder(table) {
   return builder;
 }
 
+/** Acceso autenticado a tablas sensibles (nunca con la anon key). */
+export function secureFrom(table) {
+  const name = String(table || '').trim();
+  if (!esTablaSegura(name)) {
+    throw new Error(`secureFrom: tabla no sensible "${name}". Usa supabase.from.`);
+  }
+  return createBuilder(name);
+}
+
 /** Envuelve createClient(...): .from(tablaSensibles) → proxy con sesión. */
 export function wrapSupabaseClient(client) {
   if (!client || typeof client.from !== 'function') return client;

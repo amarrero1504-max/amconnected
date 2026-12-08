@@ -1,6 +1,7 @@
 import { normalizarRol } from './roles.js';
 import { esUsuarioCubreTurno } from './cubreTurno.js';
 import { sucursalFijaPorEntorno, tiendaBloqueadaEnEsteEquipo } from '../constants/sucursales.js';
+import { secureFrom } from './secureTable.js';
 
 const LS_DISPOSITIVO = 'pos3b_dispositivo_id';
 
@@ -147,8 +148,7 @@ export async function vincularDispositivoUsuario(supabase, userId, deviceId, use
 
   let row = userRow;
   if (!row) {
-    const { data, error } = await supabase
-      .from('usuarios')
+    const { data, error } = await secureFrom('usuarios')
       .select('dispositivo_id, dispositivo_id_2, rol')
       .eq('id', userId)
       .maybeSingle();

@@ -5,6 +5,7 @@
  */
 
 import { limpiarTodosCarritosPosRuta } from './carritoPosRutaPersistencia.js';
+import { secureFrom } from './secureTable.js';
 
 export const LS_VENTA_RUTA_CLAVES = [
   'pos3b_ruta_clientes',
@@ -125,8 +126,7 @@ function limpiarLocalStorageVentaRuta() {
  * Borra tránsito generado por ventas/cobros de ruta (no toca recolecciones de tienda).
  */
 async function borrarTransitoVentaRuta(supabase) {
-  const { error } = await supabase
-    .from('transito_efectivo')
+  const { error } = await secureFrom('transito_efectivo')
     .delete()
     .eq('tipo_movimiento', 'Venta Ruta');
   if (!error) return { ok: true, detalle: 'Tránsito de Venta Ruta eliminado.' };

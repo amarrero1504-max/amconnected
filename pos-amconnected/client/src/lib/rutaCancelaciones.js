@@ -5,6 +5,7 @@
 
 import { etiquetaTienda, normalizarCodigoTienda } from '../constants/sucursales.js';
 import { verificarPinAdministradorGlobal } from './autorizacionTurnoFueraHorario.js';
+import { secureFrom } from './secureTable.js';
 import {
   crearNotificacion,
   marcarNotificacionAtendida,
@@ -652,8 +653,7 @@ async function localizarTransitosVentaRuta(supabase, {
   const found = new Map();
   const tid = transitoId != null ? String(transitoId).trim() : '';
   if (tid) {
-    const { data: tr, error } = await supabase
-      .from('transito_efectivo')
+    const { data: tr, error } = await secureFrom('transito_efectivo')
       .select('id, estatus, monto, tipo_movimiento, num_traspaso, descripcion_gasto')
       .eq('id', tid)
       .maybeSingle();
@@ -664,8 +664,7 @@ async function localizarTransitosVentaRuta(supabase, {
   const folio = String(folioVenta || '').trim();
   const folios = variantesFolioPago(folio, metodoPago);
   for (const f of folios) {
-    const { data, error } = await supabase
-      .from('transito_efectivo')
+    const { data, error } = await secureFrom('transito_efectivo')
       .select('id, estatus, monto, tipo_movimiento, num_traspaso, descripcion_gasto')
       .eq('num_traspaso', f)
       .order('fecha_hora', { ascending: false })
@@ -684,8 +683,7 @@ async function localizarTransitosVentaRuta(supabase, {
     }
 
     // Descripción / nota con el folio (por si num_traspaso no coincide exactamente)
-    const { data: byDesc, error: eD } = await supabase
-      .from('transito_efectivo')
+    const { data: byDesc, error: eD } = await secureFrom('transito_efectivo')
       .select('id, estatus, monto, tipo_movimiento, num_traspaso, descripcion_gasto')
       .ilike('descripcion_gasto', `%${f}%`)
       .order('fecha_hora', { ascending: false })
@@ -737,8 +735,7 @@ async function revertirTransito(supabase, {
     const del = await eliminarMovimientoTransito(supabase, tr.id);
     if (!del.ok) return del;
     // Confirma que ya no existe (delete sin match devolvía ok antes)
-    const { data: still } = await supabase
-      .from('transito_efectivo')
+    const { data: still } = await secureFrom('transito_efectivo')
       .select('id')
       .eq('id', tr.id)
       .maybeSingle();

@@ -5,6 +5,7 @@
 import { tipoValeLogico } from './valesCatalogoIe.js';
 import { normalizarNombreMatch } from './contabilidadConstants.js';
 import { usuarioEstaActivo } from './usuariosAuth.js';
+import { secureFrom } from './secureTable.js';
 
 /** Beneficiarios que deben confirmar consumo con su propio PIN. */
 export const BENEFICIARIOS_CONSUMO_PIN = [
@@ -104,8 +105,7 @@ export async function verificarPinBeneficiarioConsumo(supabase, pin, nombreBenef
 
   try {
     // Candidatos por nombre (sin filtrar PIN en el cliente).
-    const { data, error } = await supabase
-      .from('usuarios')
+    const { data, error } = await secureFrom('usuarios')
       .select('id, nombre, rol, sucursal_id, activo, tipo_empleado')
       .limit(200);
     if (error) return { ok: false, error: error.message };

@@ -1,6 +1,7 @@
 import { enRangoYmd, toYmd } from './fechas.js';
 import { fmtMonto } from './controlEfectivo.js';
 import { moduloCorteDesdeCuentaRt } from './contabilidadDepartamentos.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_TABLA_RT_CUENTAS =
   'Ejecuta en Supabase: supabase/fix_rt_cuentas.sql para crear las cuentas RT.';
@@ -355,8 +356,7 @@ export async function resumenLiquidacionesHistoricasRt(supabase, { cuentaFallbac
   try {
     const [yaIds, liqRes] = await Promise.all([
       idsTransitoYaAcreditadosRt(supabase),
-      supabase
-        .from('transito_efectivo')
+      secureFrom('transito_efectivo')
         .select('id, monto, fecha_liquidacion, usuario_liquida, repartidor_id, repartidores(nombre)')
         .eq('estatus', 'Liquidado')
         .in('tipo_movimiento', TIPOS_LIQUIDACION_RT)
@@ -410,8 +410,7 @@ export async function importarLiquidacionesHistoricasRt(supabase, { cuentaFallba
   try {
     const [yaIds, liqRes] = await Promise.all([
       idsTransitoYaAcreditadosRt(supabase),
-      supabase
-        .from('transito_efectivo')
+      secureFrom('transito_efectivo')
         .select('id, monto, fecha_liquidacion, usuario_liquida, repartidor_id, repartidores(nombre)')
         .eq('estatus', 'Liquidado')
         .in('tipo_movimiento', TIPOS_LIQUIDACION_RT)
