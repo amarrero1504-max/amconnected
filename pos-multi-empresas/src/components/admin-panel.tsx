@@ -49,6 +49,11 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
     pin: string;
     slug: string;
   } | null>(null);
+  const [resetPin, setResetPin] = useState<{
+    empresa: string;
+    admin: string;
+    pin: string;
+  } | null>(null);
 
   const [nombre, setNombre] = useState("");
   const [slug, setSlug] = useState("");
@@ -185,6 +190,41 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
     });
   }
 
+  function regenerarPinAdmin(slug: string, nombreEmpresa: string) {
+    setError(null);
+    setResetPin(null);
+    startTransition(async () => {
+      try {
+        const res = await fetch("/api/reset-pin", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            setupSecret: secretParam,
+            empresa: slug,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          empresa?: string;
+          cajero?: string;
+          pin?: string;
+        };
+        if (!res.ok || !data.ok || !data.pin) {
+          setError(data.error ?? `No se pudo regenerar el PIN de ${nombreEmpresa}.`);
+          return;
+        }
+        setResetPin({
+          empresa: data.empresa || nombreEmpresa,
+          admin: data.cajero || "Admin",
+          pin: data.pin,
+        });
+      } catch {
+        setError("No se pudo contactar el servidor.");
+      }
+    });
+  }
+
   if (booting) {
     return <LoadingAmconnected label="Cargando panel…" />;
   }
@@ -262,6 +302,18 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
               {" "}
               (solo ve sus sucursales; no ve a otras empresas)
             </span>
+          </p>
+        </div>
+      ) : null}
+
+      {resetPin ? (
+        <div className="panel flash-panel">
+          <p className="flash">
+            PIN de admin regenerado (guárdalo; solo se muestra ahora):
+          </p>
+          <p>
+            <strong>{resetPin.empresa}</strong> — {resetPin.admin} · PIN{" "}
+            <code style={{ fontSize: "1.25rem" }}>{resetPin.pin}</code>
           </p>
         </div>
       ) : null}
@@ -364,14 +416,24 @@ export function AdminPanel({ needsSecret }: { needsSecret: boolean }) {
                   <span className="badge-ok">Vigente</span>
                 )}
               </div>
-              <button
-                type="button"
-                className="btn-gold"
-                disabled={pending}
-                onClick={() => renovar(e.id, e.planCodigo)}
-              >
-                Renovar 1 mes
-              </button>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
+                <button
+                  type="button"
+                  className="btn-gold"
+                  disabled={pending}
+                  onClick={() => renovar(e.id, e.planCodigo)}
+                >
+                  Renovar 1 mes
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={pending}
+                  onClick={() => regenerarPinAdmin(e.slug, e.nombre)}
+                >
+                  Nuevo PIN admin
+                </button>
+              </div>
             </li>
           ))}
           {empresas.length === 0 ? (
