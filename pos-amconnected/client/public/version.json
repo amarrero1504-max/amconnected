@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "4e6ee73",
+  "buildId": "6dc9056",
   "branch": "cursor/pos-amconnected-ops-secure-9627",
-  "builtAt": "2026-12-08T18:41:57.338Z",
+  "builtAt": "2026-12-08T18:42:17.660Z",
   "title": "Sesión dura y más tablas bajo proxy",
   "summary": "Producción exige SESSION_PASSWORD y SERVICE_ROLE. Vales, préstamos, coberturas CT y pagarés ya no pasan por la anon key.",
   "changes": [
@@ -10,11 +10,11 @@
     "Proxy + RLS deny-anon para vales, préstamos, pagarés y coberturas CT",
     "README y .env.example de arranque",
     "npm test con smoke de allowlist segura",
+    "Harden pos-amconnected ops: require prod secrets and lock money/cubre tables",
     "Harden sensitive-table access: deny-anon RLS policies and secureFrom",
     "Update version.json after login soft-fail build",
     "Fix login blockers for missing optional tables and non-digit PINs",
     "Update client version.json after RLS lockdown build",
-    "Lock down sensitive Supabase tables behind RLS and a session proxy",
-    "Move after-hours turn authorization grants to the server (#33)"
+    "Lock down sensitive Supabase tables behind RLS and a session proxy"
   ]
 }
