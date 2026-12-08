@@ -1,0 +1,218 @@
+.escaner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #0b1220;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.escaner-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.5rem;
+  flex-shrink: 0;
+}
+
+.escaner-titulo {
+  margin: 0;
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.escaner-hint {
+  margin: 0.25rem 0 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  max-width: 28rem;
+}
+
+.escaner-cerrar {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  flex-shrink: 0;
+}
+
+.escaner-error {
+  margin: 0 1rem 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.18);
+  color: #fecaca;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.escaner-reintentar {
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+  flex-shrink: 0;
+}
+
+.escaner-cam-select {
+  padding: 0 1rem 0.5rem;
+}
+
+.escaner-cam-select label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.78rem;
+}
+
+.escaner-cam-select select {
+  width: 100%;
+  max-width: 28rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.escaner-loading {
+  color: #fff;
+  text-align: center;
+  margin: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.escaner-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0.25rem 0 0;
+  background: #000;
+}
+
+.escaner-video-host {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden;
+  background: #000;
+}
+
+.escaner-video-host,
+.escaner-video-host > div,
+.escaner-video-host #qr-shaded-region {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.escaner-video-host video,
+.escaner-video-host canvas {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+}
+
+/* Guía suave: toda el área es válida; no hay “caja” oscura que force centrar */
+.escaner-guia {
+  pointer-events: none;
+  position: absolute;
+  inset: 8%;
+}
+
+.escaner-corner {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-color: rgba(225, 153, 41, 0.9);
+  border-style: solid;
+}
+
+.escaner-corner.tl {
+  top: 0;
+  left: 0;
+  border-width: 3px 0 0 3px;
+  border-radius: 6px 0 0 0;
+}
+
+.escaner-corner.tr {
+  top: 0;
+  right: 0;
+  border-width: 3px 3px 0 0;
+  border-radius: 0 6px 0 0;
+}
+
+.escaner-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 3px 3px;
+  border-radius: 0 0 0 6px;
+}
+
+.escaner-overlay--mobile .escaner-titulo {
+  font-size: 1.05rem;
+}
+
+.escaner-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.escaner-torch.on {
+  background: rgba(225, 153, 41, 0.25) !important;
+  border-color: rgba(225, 153, 41, 0.8) !important;
+  color: #fde68a !important;
+}
+
+.escaner-video-nativo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  display: none;
+  z-index: 1;
+}
+
+.escaner-video-nativo.visible {
+  display: block;
+}
+
+.escaner-video-host.hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.escaner-mobile-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0));
+  z-index: 3;
+  margin: 0;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.82rem;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  padding: 0 1rem;
+}

@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# POS 3B source staging
+pos-3b-source/node_modules/
+pos-3b-source/dist/
+pos-3b-source/release/
