@@ -1,0 +1,152 @@
+import { getSupabaseServer } from "@/lib/supabase-server";
+import { setSession } from "@/lib/session";
+import {
+  assertPinShape,
+  claimLoginAttempt,
+  clearLoginFailures,
+  hashPin,
+  loginSourceKey,
+  noteLoginFailure,
+  pinsMatch,
+} from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function stripSocio(row: Record<string, unknown>) {
+  const { pin_acceso: _p, ...rest } = row;
+  return {
+    ...rest,
+    tiene_pin_acceso: Boolean(_p),
+  };
+}
+
+/**
+ * Login Socio 3B por PIN de acceso (hasheado). Rate-limit por IP.
+ * No descarga PINs al navegador.
+ */
+export async function POST(request: Request) {
+  const key = loginSourceKey(request);
+  try {
+    const body = (await request.json().catch(() => ({}))) as { pin?: string };
+    const pin = String(body.pin || "").trim();
+    try {
+      assertPinShape(pin);
+    } catch (error) {
+      return Response.json(
+        {
+          ok: false,
+          error: error instanceof Error ? error.message : "PIN inválido.",
+        },
+        { status: 400 },
+      );
+    }
+    try {
+      claimLoginAttempt(key);
+    } catch (error) {
+      return Response.json(
+        {
+          ok: false,
+          error: error instanceof Error ? error.message : "Demasiados intentos.",
+        },
+        { status: 429 },
+      );
+    }
+
+    const sb = getSupabaseServer();
+    const hashed = hashPin(pin);
+    // Preferir match por hash; fallback legacy plaintext + upgrade.
+    let { data: byHash, error } = await sb
+      .from("clientes_maquinas")
+      .select(
+        "id, slug, nombre, negocio, activo, usuario_id, pin_acceso, sucursal_sintetica",
+      )
+      .eq("pin_acceso", hashed)
+      .eq("activo", true)
+      .limit(5);
+
+    if (error && String(error.message || "").toLowerCase().includes("pin_acceso")) {
+      noteLoginFailure(key);
+      return Response.json({
+        ok: true,
+        match: false,
+        aviso:
+          "Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase para habilitar PIN Socio 3B.",
+      });
+    }
+    if (error) {
+      noteLoginFailure(key);
+      return Response.json({ ok: false, error: error.message }, { status: 500 });
+    }
+
+    let hit = (byHash || [])[0] as Record<string, unknown> | undefined;
+
+    if (!hit) {
+      const { data: candidates, error: e2 } = await sb
+        .from("clientes_maquinas")
+        .select(
+          "id, slug, nombre, negocio, activo, usuario_id, pin_acceso, sucursal_sintetica",
+        )
+        .eq("activo", true)
+        .limit(400);
+      if (e2) {
+        noteLoginFailure(key);
+        return Response.json({ ok: false, error: e2.message }, { status: 500 });
+      }
+      hit = (candidates || []).find((c) =>
+        pinsMatch(String((c as { pin_acceso?: string }).pin_acceso || ""), pin),
+      ) as Record<string, unknown> | undefined;
+
+      // Migrar plaintext → hash si coincidió.
+      if (hit?.id && String(hit.pin_acceso || "") === pin) {
+        await sb
+          .from("clientes_maquinas")
+          .update({ pin_acceso: hashed, updated_at: new Date().toISOString() })
+          .eq("id", hit.id);
+        hit = { ...hit, pin_acceso: hashed };
+      }
+    }
+
+    if (!hit) {
+      noteLoginFailure(key);
+      return Response.json({ ok: true, match: false, user: null, cliente: null });
+    }
+
+    clearLoginFailures(key);
+    const cliente = stripSocio(hit);
+    const user = {
+      id: hit.usuario_id || `socio-${hit.id}`,
+      nombre: hit.nombre || "Socio 3B",
+      rol: "Cliente",
+      sucursal_id: "MAIN",
+      activo: true,
+      tipo_empleado: "socio_3b",
+      socio_3b: true,
+      socio_3b_id: hit.id,
+      excluir_nomina: true,
+    };
+
+    await setSession({
+      userId: String(user.id),
+      nombre: String(user.nombre),
+      rol: String(user.rol),
+      sucursalId: "MAIN",
+      esAdminPrincipal: false,
+    });
+
+    return Response.json({
+      ok: true,
+      match: true,
+      user,
+      cliente,
+    });
+  } catch (error) {
+    return Response.json(
+      {
+        ok: false,
+        error: error instanceof Error ? error.message : "Error socio PIN.",
+      },
+      { status: 500 },
+    );
+  }
+}

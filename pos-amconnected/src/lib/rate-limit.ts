@@ -31,14 +31,14 @@ function revokedStore(): Map<string, number> {
 }
 
 /**
- * IP del peer según el host: preferir X-Real-IP; si hay X-Forwarded-For,
- * usar el ÚLTIMO hop (el que añade el proxy), nunca el primero (controlable).
+ * Clave de rate-limit por IP del peer.
+ * Nunca confiar en X-Real-IP (el cliente puede enviarlo).
+ * Con X-Forwarded-For, usar solo el ÚLTIMO hop (el que añade el proxy de confianza).
  */
 export function loginSourceKey(request: Request): string {
-  const real = request.headers.get("x-real-ip")?.trim();
   const fwd = request.headers.get("x-forwarded-for");
-  let ip = real || "";
-  if (!ip && fwd) {
+  let ip = "";
+  if (fwd) {
     const parts = fwd.split(",").map((s) => s.trim()).filter(Boolean);
     ip = parts.length ? parts[parts.length - 1] : "";
   }

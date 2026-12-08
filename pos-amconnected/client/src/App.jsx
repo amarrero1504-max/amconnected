@@ -1066,14 +1066,18 @@ function App() {
     // Mantener flag de “hay PIN” sin leer el valor.
     await refrescarPinCubreTurnoSucursal(supabase, sucursal);
 
-    // PIN Socio 3B (Configuración): acceso sin nómina / sin RH
+    // PIN Socio 3B: validado en servidor (hash + rate-limit; sin descargar PINs)
     const socioPin = await buscarSocioPorPinAcceso(supabase, p);
     if (socioPin.aviso && !socioPin.data) {
-      // columna faltante: no bloquear login normal
       console.warn(socioPin.aviso);
     }
-    if (socioPin.data) {
-      const u = usuarioSesionDesdeSocio3B(socioPin.data);
+    if (socioPin.error && !socioPin.data) {
+      alert(socioPin.error);
+      setPin('');
+      return;
+    }
+    if (socioPin.data || socioPin.user) {
+      const u = socioPin.user || usuarioSesionDesdeSocio3B(socioPin.data);
       await completarLogin(u, { socio3b: true });
       return;
     }

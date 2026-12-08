@@ -318,7 +318,7 @@ export default function ClientesMaquinas({ supabase, user, sucursal }) {
               El PIN se guarda en el socio (no crea empleado RH ni entra a nómina). También puedes gestionarlo en{' '}
               <strong>Configuración → PIN Socio 3B</strong>. Login en <strong>MAIN</strong> → solo Corte Virtual y Garage.
             </p>
-            {cliente.pin_acceso ? (
+            {cliente.tiene_pin_acceso || cliente.pin_acceso ? (
               <p style={{ margin: '0 0 0.75rem', fontWeight: 600, color: '#047857' }}>
                 PIN activo. Puedes cambiarlo abajo o en Configuración.
               </p>
@@ -349,7 +349,7 @@ export default function ClientesMaquinas({ supabase, user, sucursal }) {
                   />
                 </label>
                 <button type="submit" className="btn btn-success" disabled={guardando}>
-                  {guardando ? 'Guardando…' : cliente.pin_acceso ? 'Actualizar PIN' : 'Guardar PIN de acceso'}
+                  {guardando ? 'Guardando…' : (cliente.tiene_pin_acceso || cliente.pin_acceso) ? 'Actualizar PIN' : 'Guardar PIN de acceso'}
                 </button>
               </form>
             ) : (
@@ -526,7 +526,7 @@ export default function ClientesMaquinas({ supabase, user, sucursal }) {
               </div>
               <p className="muted subcmd-hub-desc">
                 {c.negocio || 'Sin negocio'} · {codigoSucursalClienteMaquinas(c)}
-                {c.pin_acceso ? ' · PIN activo' : ''}
+                {c.tiene_pin_acceso || c.pin_acceso ? ' · PIN activo' : ''}
               </p>
             </button>
           ))}

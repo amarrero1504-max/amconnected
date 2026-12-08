@@ -267,25 +267,48 @@ export function fmtMonedaCliente(n) {
   return `$${round2(n).toFixed(2)}`;
 }
 
+const COLS_CLIENTE_SIN_PIN =
+  'id, slug, nombre, negocio, contacto, telefono, notas, activo, moneda_base, pct_descuento, pct_empresa, pct_cliente, usuario_id, created_at, updated_at';
+
+function sinPinAcceso(row) {
+  if (!row || typeof row !== 'object') return row;
+  const { pin_acceso, ...rest } = row;
+  return {
+    ...rest,
+    tiene_pin_acceso: Boolean(pin_acceso) || row.tiene_pin_acceso === true,
+    pin_acceso: undefined,
+  };
+}
+
 export async function listarClientesMaquinas(supabase, { soloActivos = true } = {}) {
   if (!supabase) {
-    let lista = leerLocalClientes();
+    let lista = leerLocalClientes().map(sinPinAcceso);
     if (soloActivos) lista = lista.filter((c) => c.activo !== false);
     return { data: lista.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')) };
   }
 
-  let q = supabase.from('clientes_maquinas').select('*').order('nombre', { ascending: true });
+  let q = supabase
+    .from('clientes_maquinas')
+    .select(COLS_CLIENTE_SIN_PIN)
+    .order('nombre', { ascending: true });
   if (soloActivos) q = q.eq('activo', true);
   const { data, error } = await q;
   if (error) {
     if (faltaTabla(error)) {
-      let lista = leerLocalClientes();
+      let lista = leerLocalClientes().map(sinPinAcceso);
       if (soloActivos) lista = lista.filter((c) => c.activo !== false);
       return { data: lista, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
     }
+    // Fallback si faltan columnas opcionales: select * y strip.
+    const r2 = await supabase.from('clientes_maquinas').select('*').order('nombre', { ascending: true });
+    if (!r2.error) {
+      let lista = (r2.data || []).map(sinPinAcceso);
+      if (soloActivos) lista = lista.filter((c) => c.activo !== false);
+      return { data: lista };
+    }
     return { data: [], error: error.message };
   }
-  return { data: data || [] };
+  return { data: (data || []).map(sinPinAcceso) };
 }
 
 export async function obtenerClienteMaquinas(supabase, idOrSlug) {
@@ -296,22 +319,22 @@ export async function obtenerClienteMaquinas(supabase, idOrSlug) {
     const found = lista.find((c) => String(c.id) === key || String(c.slug) === key.toLowerCase());
     return { data: found || null };
   }
-  let q = supabase.from('clientes_maquinas').select('*');
+  let q = supabase.from('clientes_maquinas').select(COLS_CLIENTE_SIN_PIN);
   q = key.includes('-') && key.length < 40 && !key.includes(' ')
     ? q.or(`id.eq.${key},slug.eq.${key.toLowerCase()}`)
     : q.eq('id', key);
   const { data, error } = await q.maybeSingle?.() ? await q.limit(1).maybeSingle() : await q.limit(1).single();
   if (error) {
     if (faltaTabla(error)) {
-      const lista = leerLocalClientes();
+      const lista = leerLocalClientes().map(sinPinAcceso);
       return { data: lista.find((c) => String(c.id) === key || c.slug === key.toLowerCase()) || null, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
     }
-    // fallback: by slug
+    // fallback: by slug (strip pin)
     const bySlug = await supabase.from('clientes_maquinas').select('*').eq('slug', key.toLowerCase()).maybeSingle();
-    if (!bySlug.error) return { data: bySlug.data };
+    if (!bySlug.error) return { data: sinPinAcceso(bySlug.data) };
     return { data: null, error: error.message };
   }
-  return { data: data || null };
+  return { data: data ? sinPinAcceso(data) : null };
 }
 
 export async function crearClienteMaquinas(supabase, row = {}) {
@@ -480,7 +503,6 @@ export function usuarioSesionDesdeSocio3B(cliente) {
     socio_3b: true,
     socio_3b_id: cliente.id,
     excluir_nomina: true,
-    pin: cliente.pin_acceso || null,
   };
 }
 
@@ -497,79 +519,37 @@ export async function guardarPinAccesoSocio(supabase, clienteId, pinRaw) {
   const pin = normalizarPinAcceso(pinRaw);
   if (pin && pin.length < 4) return { ok: false, error: 'El PIN debe tener al menos 4 caracteres (o vacío para quitarlo).' };
 
-  if (pin && supabase) {
-    const choque = await supabase
-      .from('clientes_maquinas')
-      .select('id,nombre')
-      .eq('pin_acceso', pin)
-      .neq('id', clienteId)
-      .limit(1)
-      .maybeSingle();
-    if (!choque.error && choque.data) {
-      return { ok: false, error: `Ese PIN ya lo usa el socio «${choque.data.nombre}».` };
-    }
-    // También no chocar con usuarios MAIN
-    try {
-      const { pinUsuarioOcupadoEnSucursal } = await import('./usuariosAuth.js');
-      const u = await pinUsuarioOcupadoEnSucursal(supabase, pin, 'MAIN');
-      if (u.ocupado) {
-        return {
-          ok: false,
-          error: `Ese PIN ya lo usa el empleado «${u.usuario?.nombre || 'usuario'}» en MAIN.`,
-        };
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const patch = { pin_acceso: pin || null, updated_at: new Date().toISOString() };
-
   if (!supabase || String(clienteId).startsWith('local-')) {
+    const patch = {
+      pin_acceso: pin || null,
+      tiene_pin_acceso: Boolean(pin),
+      updated_at: new Date().toISOString(),
+    };
     const lista = leerLocalClientes().map((c) =>
       String(c.id) === String(clienteId) ? { ...c, ...patch } : c,
     );
     guardarLocalClientes(lista);
     return {
       ok: true,
-      data: lista.find((c) => String(c.id) === String(clienteId)),
+      data: sinPinAcceso(lista.find((c) => String(c.id) === String(clienteId))),
       aviso: !supabase ? AVISO_FALTA_CLIENTES_MAQUINAS : null,
     };
   }
 
-  const { data, error } = await supabase
-    .from('clientes_maquinas')
-    .update(patch)
-    .eq('id', clienteId)
-    .select('*')
-    .single();
-  if (error) {
-    if (String(error.message || '').toLowerCase().includes('pin_acceso')) {
-      return {
-        ok: false,
-        error: 'Falta la columna pin_acceso. Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase.',
-      };
-    }
-    if (error.code === '23505' || String(error.message || '').toLowerCase().includes('duplicate')) {
-      return { ok: false, error: 'Ese PIN ya está asignado a otro socio.' };
-    }
-    if (faltaTabla(error)) {
-      const lista = leerLocalClientes().map((c) =>
-        String(c.id) === String(clienteId) ? { ...c, ...patch } : c,
-      );
-      guardarLocalClientes(lista);
-      return {
-        ok: true,
-        data: lista.find((c) => String(c.id) === String(clienteId)),
-        aviso: AVISO_FALTA_CLIENTES_MAQUINAS,
-      };
-    }
-    return { ok: false, error: error.message };
-  }
-  return { ok: true, data };
+  const { guardarPinAccesoSocioServidor } = await import('./serverAuth.js');
+  const r = await guardarPinAccesoSocioServidor(clienteId, pin);
+  if (!r.ok) return { ok: false, error: r.error };
+  const refreshed = await obtenerClienteMaquinas(supabase, clienteId);
+  return {
+    ok: true,
+    data: {
+      ...(refreshed.data || { id: clienteId }),
+      tiene_pin_acceso: Boolean(r.tiene_pin_acceso),
+    },
+  };
 }
 
-/** Busca socio activo por PIN de acceso (login). */
+/** Busca socio activo por PIN de acceso (login vía servidor). */
 export async function buscarSocioPorPinAcceso(supabase, pinRaw) {
   const pin = normalizarPinAcceso(pinRaw);
   if (!pin) return { data: null };
@@ -578,32 +558,15 @@ export async function buscarSocioPorPinAcceso(supabase, pinRaw) {
     const found = leerLocalClientes().find(
       (c) => c.activo !== false && normalizarPinAcceso(c.pin_acceso) === pin,
     );
-    return { data: found || null };
+    return { data: found ? sinPinAcceso(found) : null };
   }
 
-  const { data, error } = await supabase
-    .from('clientes_maquinas')
-    .select('*')
-    .eq('pin_acceso', pin)
-    .eq('activo', true)
-    .limit(1)
-    .maybeSingle();
-  if (error) {
-    if (faltaTabla(error)) {
-      const found = leerLocalClientes().find(
-        (c) => c.activo !== false && normalizarPinAcceso(c.pin_acceso) === pin,
-      );
-      return { data: found || null, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
-    }
-    if (String(error.message || '').toLowerCase().includes('pin_acceso')) {
-      return {
-        data: null,
-        aviso: 'Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase para habilitar PIN Socio 3B.',
-      };
-    }
-    return { data: null, error: error.message };
-  }
-  return { data: data || null };
+  const { loginSocioPinServidor } = await import('./serverAuth.js');
+  const r = await loginSocioPinServidor(pin);
+  if (r.aviso && !r.match) return { data: null, aviso: r.aviso };
+  if (r.error && !r.match) return { data: null, error: r.error };
+  if (!r.match) return { data: null };
+  return { data: r.cliente || null, user: r.user || null };
 }
 
 /**
