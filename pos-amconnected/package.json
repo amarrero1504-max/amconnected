@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
-    "build:spa": "VITE_BASE_PATH=/app/ npm --prefix ../pos-3b-source run build && node scripts/copy-spa.mjs",
+    "build:spa": "VITE_BASE_PATH=/app/ npm --prefix ./client run build && node scripts/copy-spa.mjs",
     "build": "npm run build:spa && next build",
     "start": "next start --hostname 0.0.0.0 --port 3000"
   },

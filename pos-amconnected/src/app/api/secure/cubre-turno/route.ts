@@ -1,11 +1,11 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
-import { esAdmin, getSession } from "@/lib/session";
+import { esAdmin, getVerifiedSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const session = await getSession();
+  const session = await getVerifiedSession();
   if (!session || !esAdmin(session.rol)) {
     return Response.json(
       { ok: false, error: "Solo administradores pueden cambiar PIN cubre-turno." },

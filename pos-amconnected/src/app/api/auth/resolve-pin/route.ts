@@ -1,22 +1,27 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { resolvePinServer } from "@/lib/resolve-pin";
-import { getSession } from "@/lib/session";
+import { esAdmin, getVerifiedSession } from "@/lib/session";
 import {
   assertPinShape,
   claimLoginAttempt,
   clearLoginFailures,
   loginSourceKey,
+  minimalUser,
   noteLoginFailure,
-  publicUser,
 } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Verificación de PIN en servidor. Siempre requiere sesión iniciada. */
+/**
+ * Verifica un PIN con sesión vigente.
+ * - Con expectedUserId: solo confirma si el PIN es de ESA persona (cajero/propia).
+ * - Sin expectedUserId: solo administradores (autorizaciones).
+ * Nunca devuelve el registro completo ni permite opt-out de sesión.
+ */
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
+    const session = await getVerifiedSession();
     if (!session) {
       return Response.json(
         { ok: false, error: "Sesión requerida." },
@@ -27,8 +32,31 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       pin?: string;
       sucursalId?: string;
+      expectedUserId?: string;
     };
     const pin = String(body.pin ?? "");
+    const expectedUserId = String(body.expectedUserId ?? "").trim();
+    const sucursalId = String(
+      body.sucursalId ?? session.sucursalId ?? "MAIN",
+    );
+
+    if (!expectedUserId && !esAdmin(session.rol)) {
+      return Response.json(
+        { ok: false, error: "Solo un administrador puede consultar PINs." },
+        { status: 403 },
+      );
+    }
+    if (
+      expectedUserId &&
+      expectedUserId !== session.userId &&
+      !esAdmin(session.rol)
+    ) {
+      return Response.json(
+        { ok: false, error: "No autorizado." },
+        { status: 403 },
+      );
+    }
+
     try {
       assertPinShape(pin);
     } catch (error) {
@@ -55,11 +83,7 @@ export async function POST(request: Request) {
     }
 
     const sb = getSupabaseServer();
-    const { user, error } = await resolvePinServer(
-      sb,
-      pin,
-      String(body.sucursalId ?? "MAIN"),
-    );
+    const { user, error } = await resolvePinServer(sb, pin, sucursalId);
     if (error || !user) {
       noteLoginFailure(key);
       return Response.json(
@@ -67,10 +91,19 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     }
+
+    if (expectedUserId && String(user.id) !== expectedUserId) {
+      noteLoginFailure(key);
+      return Response.json(
+        { ok: false, error: "PIN incorrecto." },
+        { status: 401 },
+      );
+    }
+
     clearLoginFailures(key);
     return Response.json({
       ok: true,
-      user: publicUser(user as Record<string, unknown>),
+      user: minimalUser(user as Record<string, unknown>),
     });
   } catch (error) {
     return Response.json(

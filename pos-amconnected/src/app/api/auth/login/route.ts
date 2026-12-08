@@ -6,8 +6,8 @@ import {
   claimLoginAttempt,
   clearLoginFailures,
   loginSourceKey,
+  minimalUser,
   noteLoginFailure,
-  publicUser,
 } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       sucursalId: user.sucursal_id ? String(user.sucursal_id) : null,
     });
     return Response.json(
-      { ok: true, user: publicUser(user as Record<string, unknown>) },
+      { ok: true, user: minimalUser(user as Record<string, unknown>) },
       { headers: { "cache-control": "no-store" } },
     );
   } catch (error) {

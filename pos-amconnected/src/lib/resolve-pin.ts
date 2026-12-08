@@ -1,5 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  hashPin,
+  isHashedPinValue,
+  pinsMatch,
+} from "@/lib/rate-limit";
 
 type UserRow = Record<string, unknown> & {
   id: string;
@@ -19,7 +24,33 @@ function adminSinAnclaje(rol: unknown) {
   return String(rol || "").trim() === "Administrador";
 }
 
-/** Resuelve PIN en el servidor. Nunca expone el hash/pin al cliente. */
+async function maybeUpgradePinHash(
+  sb: SupabaseClient,
+  user: UserRow,
+  plainPin: string,
+): Promise<void> {
+  if (!user?.id || isHashedPinValue(user.pin)) return;
+  // Migra PIN en claro → hash en cuanto coincide (best-effort).
+  try {
+    await sb
+      .from("usuarios")
+      .update({ pin: hashPin(plainPin) })
+      .eq("id", user.id);
+  } catch {
+    /* ignore */
+  }
+}
+
+function stripPin(user: UserRow): Omit<UserRow, "pin"> {
+  const { pin: _drop, ...safe } = user;
+  return safe;
+}
+
+/**
+ * Resuelve PIN sin .eq('pin', plaintext).
+ * 1) Busca por hash (PIN ya migrado).
+ * 2) Carga candidatos de la sucursal / admins y compara en memoria; migra a hash.
+ */
 export async function resolvePinServer(
   sb: SupabaseClient,
   pin: string,
@@ -34,68 +65,86 @@ export async function resolvePinServer(
     };
   }
   const suc = String(sucursalActiva || "").trim() || "MAIN";
+  const hashed = hashPin(p);
 
-  const { data: exactos, error: e1 } = await sb
-    .from("usuarios")
-    .select("*")
-    .eq("pin", p)
-    .eq("sucursal_id", suc)
-    .limit(5);
-  if (e1) return { user: null, error: e1.message };
-
-  const exactList = ((exactos || []) as UserRow[]).filter(
-    (u) => u && !u.es_admin_principal,
-  );
-  if (exactList.length) {
-    const preferido = exactList.find(activo) || exactList[0];
-    if (!activo(preferido)) {
-      return {
-        user: null,
-        error: "Este usuario está dado de baja. Pide al administrador reactivarlo.",
-      };
+  // 1) Lookup por hash (almacenamiento hasheado).
+  {
+    const { data, error } = await sb
+      .from("usuarios")
+      .select("*")
+      .eq("pin", hashed)
+      .limit(20);
+    if (!error) {
+      const list = ((data || []) as UserRow[]).filter(
+        (u) => u && !u.es_admin_principal && activo(u),
+      );
+      const admins = list.filter((u) => adminSinAnclaje(u.rol));
+      if (admins.length) {
+        const chosen =
+          admins.find((u) => u.sucursal_id === suc) ||
+          admins.find((u) => u.sucursal_id === "MAIN") ||
+          admins[0];
+        return { user: stripPin(chosen), error: null };
+      }
+      const enTienda = list.find((u) => u.sucursal_id === suc);
+      if (enTienda) return { user: stripPin(enTienda), error: null };
+      if (list.length === 1) return { user: stripPin(list[0]), error: null };
     }
-    const { pin: _drop, ...safe } = preferido;
-    return { user: safe, error: null };
   }
 
-  const { data: todos, error: e2 } = await sb
+  // 2) Legacy: candidatos por sucursal + admins; comparar PIN en memoria (no en SQL).
+  const candidates: UserRow[] = [];
+  const { data: enSuc } = await sb
     .from("usuarios")
     .select("*")
-    .eq("pin", p)
-    .limit(20);
-  if (e2) return { user: null, error: e2.message };
+    .eq("sucursal_id", suc)
+    .limit(300);
+  for (const u of (enSuc || []) as UserRow[]) {
+    if (u && !u.es_admin_principal) candidates.push(u);
+  }
+  const { data: adminsAll } = await sb
+    .from("usuarios")
+    .select("*")
+    .eq("rol", "Administrador")
+    .limit(100);
+  for (const u of (adminsAll || []) as UserRow[]) {
+    if (u && !u.es_admin_principal && !candidates.some((c) => c.id === u.id)) {
+      candidates.push(u);
+    }
+  }
 
-  const list = ((todos || []) as UserRow[]).filter(
-    (u) => activo(u) && !u.es_admin_principal,
-  );
-  if (!list.length) {
-    const algunoBaja = ((todos || []) as UserRow[]).some((u) => !activo(u));
-    if (algunoBaja) {
+  const matches = candidates.filter((u) => pinsMatch(u.pin, p));
+  if (!matches.length) {
+    const baja = candidates.some(
+      (u) => !activo(u) && pinsMatch(u.pin, p),
+    );
+    if (baja) {
       return {
         user: null,
-        error: "Este usuario está dado de baja. Pide al administrador reactivarlo.",
+        error:
+          "Este usuario está dado de baja. Pide al administrador reactivarlo.",
       };
     }
     return { user: null, error: "PIN incorrecto." };
   }
 
-  const admins = list.filter((u) => adminSinAnclaje(u.rol));
-  if (admins.length) {
-    const enTienda = admins.find((u) => u.sucursal_id === suc);
-    const main = admins.find((u) => u.sucursal_id === "MAIN");
-    const chosen = enTienda || main || admins[0];
-    const { pin: _d, ...safe } = chosen;
-    return { user: safe, error: null };
+  const activos = matches.filter(activo);
+  if (!activos.length) {
+    return {
+      user: null,
+      error:
+        "Este usuario está dado de baja. Pide al administrador reactivarlo.",
+    };
   }
 
-  const enTienda = list.find((u) => u.sucursal_id === suc);
-  if (enTienda) {
-    const { pin: _d, ...safe } = enTienda;
-    return { user: safe, error: null };
-  }
+  const admins = activos.filter((u) => adminSinAnclaje(u.rol));
+  const chosen =
+    admins.find((u) => u.sucursal_id === suc) ||
+    admins.find((u) => u.sucursal_id === "MAIN") ||
+    admins[0] ||
+    activos.find((u) => u.sucursal_id === suc) ||
+    activos[0];
 
-  return {
-    user: null,
-    error: `PIN no válido para la tienda ${suc}.`,
-  };
+  await maybeUpgradePinHash(sb, chosen, p);
+  return { user: stripPin(chosen), error: null };
 }

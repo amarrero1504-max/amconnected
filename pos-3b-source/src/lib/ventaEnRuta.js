@@ -990,7 +990,7 @@ export async function verificarPinVendedorSesionRuta(supabase, {
     try {
       const { resolverPinServidor } = await import('./serverAuth.js');
       const r = await resolverPinServidor(p, sel?.sucursal_id || 'MAIN', {
-        requireSession: true,
+        expectedUserId: uid,
       });
       if (r.user && r.user?.activo !== false && String(r.user.id) === uid) {
         return {

@@ -1,11 +1,11 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
-import { getSession } from "@/lib/session";
+import { getVerifiedSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const session = await getSession();
+  const session = await getVerifiedSession();
   if (!session) {
     return Response.json({ ok: false, error: "Sesión requerida." }, { status: 401 });
   }

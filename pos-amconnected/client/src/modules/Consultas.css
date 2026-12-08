@@ -1,0 +1,965 @@
+/* Consultas — layout estilo SoftRestaurant */
+
+.consultas-shell {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 0;
+  height: min(78vh, 880px);
+  max-height: calc(100dvh - 7.25rem);
+  min-height: 420px;
+  background: #f4f6f9;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.consultas-side {
+  position: sticky;
+  top: 0;
+  align-self: stretch;
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  background: #f8fafc;
+  border-right: 1px solid #e8edf3;
+  padding: 0.75rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.consultas-side-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  font-weight: 600;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.consultas-side-btn:hover {
+  background: #eef2f7;
+}
+
+.consultas-side-btn.active {
+  background: #e8f1ff;
+  color: #1d4ed8;
+}
+
+.consultas-side-ico {
+  width: 1.15rem;
+  text-align: center;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.consultas-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background: #fff;
+  -webkit-overflow-scrolling: touch;
+}
+
+.consultas-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #1e5bb8;
+  color: #fff;
+  padding: 0.7rem 1rem;
+  font-weight: 700;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.consultas-topbar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.consultas-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.consultas-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 0.1rem;
+}
+
+.consultas-pager-btn {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.consultas-pager-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.consultas-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.consultas-pager-pos {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.95;
+  min-width: 3.2rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.consultas-topbar .muted-top {
+  font-weight: 500;
+  opacity: 0.85;
+  font-size: 0.82rem;
+}
+
+.consultas-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #eef2f7;
+  background: #fff;
+}
+
+.consultas-search {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  min-width: 160px;
+}
+
+.consultas-search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+.consultas-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 10px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.82rem;
+  color: #475569;
+  cursor: pointer;
+}
+
+.consultas-chip input[type='date'] {
+  border: none;
+  background: transparent;
+  font-size: 0.8rem;
+  color: #334155;
+}
+
+.consultas-chip--muted {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.consultas-icon-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+}
+
+.consultas-icon-btn:hover {
+  background: #f1f5f9;
+}
+
+.consultas-body {
+  flex: 1;
+  overflow: auto;
+  padding: 0;
+}
+
+.consultas-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.consultas-table thead th {
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #eef2f7;
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.consultas-table tbody td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  font-size: 0.9rem;
+  color: #1e293b;
+}
+
+.consultas-table tbody tr {
+  cursor: pointer;
+}
+
+.consultas-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.consultas-table tbody tr.selected {
+  background: #eff6ff;
+}
+
+.consultas-folio {
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.consultas-folio small {
+  display: block;
+  font-weight: 500;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  margin-top: 0.15rem;
+}
+
+.consultas-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.consultas-avatars {
+  display: inline-flex;
+  align-items: center;
+}
+
+.consultas-avatars .consultas-avatar + .consultas-avatar {
+  margin-left: -0.35rem;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.consultas-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 320px;
+  color: #64748b;
+  padding: 2rem;
+}
+
+.consultas-empty-ico {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1e5bb8;
+  font-size: 2rem;
+}
+
+.consultas-submenu {
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.consultas-submenu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border: none;
+  background: #fff;
+  border-radius: 10px;
+  text-align: left;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+  border: 1px solid #eef2f7;
+}
+
+.consultas-submenu button:hover {
+  background: #f8fafc;
+}
+
+.consultas-money-pos {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.consultas-money-neg {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.consultas-money-zero {
+  color: #64748b;
+}
+
+.consultas-detail {
+  border-top: 1px solid #eef2f7;
+  background: #f8fafc;
+  padding: 0.85rem 1rem 1.1rem;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.consultas-detail h4 {
+  margin: 0 0 0.5rem;
+  color: #1e5bb8;
+  font-size: 0.95rem;
+}
+
+.consultas-detail-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+  font-size: 0.82rem;
+  color: #64748b;
+  flex-wrap: wrap;
+}
+
+.consultas-detail-foot strong {
+  color: #1e5bb8;
+  font-size: 0.95rem;
+}
+
+.consultas-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 1rem 0.65rem;
+  align-items: center;
+}
+
+.consultas-filters-row select {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.82rem;
+  background: #fff;
+  color: #334155;
+}
+
+.consultas-aviso {
+  margin: 0 1rem 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(225, 153, 41, 0.12);
+  border: 1px solid rgba(180, 120, 20, 0.28);
+  color: #92400e;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .consultas-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: min(82vh, 900px);
+  }
+
+  .consultas-side {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid #e8edf3;
+    background: #f8fafc;
+  }
+
+  .consultas-side-btn {
+    flex: 1 1 auto;
+    min-width: 120px;
+    justify-content: center;
+    padding: 0.55rem 0.6rem;
+    font-size: 0.82rem;
+  }
+}
+
+.consultas-back {
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.consultas-prod-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.consultas-inv-detalle {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.consultas-inv-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #eef2f7;
+  flex-wrap: wrap;
+}
+
+.consultas-inv-fecha {
+  color: #64748b;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.consultas-pager--light {
+  background: #eef2f7;
+  margin-left: auto;
+}
+
+.consultas-pager--light .consultas-pager-btn {
+  color: #1e5bb8;
+}
+
+.consultas-pager--light .consultas-pager-btn:hover:not(:disabled) {
+  background: rgba(30, 91, 184, 0.12);
+}
+
+.consultas-pager--light .consultas-pager-pos {
+  color: #475569;
+}
+
+.consultas-inv-total {
+  text-align: right;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #eef2f7;
+  font-weight: 700;
+  color: #1e5bb8;
+}
+
+.consultas-inv-total--desglose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  text-align: left;
+  font-weight: 500;
+  color: #334155;
+}
+
+.consultas-inv-tot-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.consultas-inv-tot-line strong {
+  font-weight: 800;
+  color: #1e5bb8;
+  white-space: nowrap;
+}
+
+.consultas-inv-tot-line--utilidad {
+  margin-top: 0.25rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.consultas-saldos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem 1rem 1.25rem;
+}
+
+.consultas-saldo-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 1px solid #eef2f7;
+  border-radius: 12px;
+}
+
+.consultas-saldo-card--cerrado {
+  opacity: 0.72;
+  background: #f8fafc;
+}
+
+.consultas-saldo-nombre {
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.consultas-saldo-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.consultas-saldo-badge.en-curso {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.consultas-saldo-badge.cerrado {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.consultas-saldo-moneda {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.consultas-saldo-right {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.consultas-saldo-monto {
+  font-weight: 700;
+  color: #1e5bb8;
+  font-size: 1.05rem;
+}
+
+.consultas-link {
+  border: none;
+  background: transparent;
+  color: #1e5bb8;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.consultas-ok {
+  color: #16a34a;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.consultas-num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.consultas-totales-cortes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.consultas-total-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 120px;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.consultas-total-pill span {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.consultas-total-pill strong {
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.consultas-total-pill--electronico {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.consultas-total-pill--total {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.consultas-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #f8fafc;
+  font-weight: 700;
+  padding: 0.7rem 1rem;
+  border-top: 2px solid #cbd5e1;
+  color: #0f172a;
+}
+
+/* Celular: el listado manda; menú y filtros ocupan poco y la página hace scroll completo. */
+@media (max-width: 900px) {
+  .consultas-shell {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .consultas-side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    height: auto;
+    padding: 0.4rem 0.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-radius: 12px 12px 0 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .consultas-side::-webkit-scrollbar {
+    display: none;
+  }
+
+  .consultas-side-btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    gap: 0.35rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .consultas-main {
+    height: auto;
+    overflow: visible;
+  }
+
+  .consultas-topbar {
+    position: static;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  .consultas-toolbar {
+    gap: 0.4rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .consultas-search {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .consultas-search input {
+    min-width: 0;
+    font-size: 0.85rem;
+  }
+
+  .consultas-icon-btn {
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+  }
+
+  .consultas-chip {
+    flex: 1 1 calc(50% - 0.4rem);
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.76rem;
+  }
+
+  .consultas-chip select,
+  .consultas-chip input[type='date'] {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 100%;
+    font-size: 0.78rem;
+  }
+
+  .consultas-filters-row {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem;
+    overflow-x: auto;
+  }
+
+  .consultas-filters-row select {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    font-size: 0.78rem;
+    padding: 0.3rem 0.4rem;
+  }
+
+  .consultas-aviso {
+    margin: 0 0.6rem 0.4rem;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.72rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .consultas-body {
+    flex: none;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .consultas-table thead th {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.7rem;
+    position: static;
+  }
+
+  .consultas-table tbody td {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.82rem;
+  }
+
+  .consultas-table tfoot td {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.82rem;
+    position: static;
+  }
+
+  .consultas-avatar {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.64rem;
+  }
+
+  .consultas-empty {
+    min-height: 160px;
+    padding: 1rem;
+  }
+
+  .consultas-detail {
+    max-height: none;
+  }
+
+  .consultas-inv-meta {
+    padding: 0.55rem 0.7rem;
+    gap: 0.5rem;
+  }
+
+  .consultas-inv-detalle {
+    flex: none;
+  }
+
+  .consultas-totales-cortes {
+    gap: 0.35rem;
+    padding: 0.5rem 0.6rem 0.2rem;
+  }
+
+  .consultas-total-pill {
+    flex: 1 1 calc(50% - 0.35rem);
+    min-width: 0;
+    padding: 0.3rem 0.55rem;
+  }
+
+  .consultas-total-pill strong {
+    font-size: 0.92rem;
+  }
+
+  .consultas-saldos {
+    padding: 0.5rem 0.6rem 0.9rem;
+  }
+
+  .consultas-saldo-card {
+    padding: 0.7rem 0.8rem;
+    flex-wrap: wrap;
+  }
+
+  .consultas-hint-desktop {
+    display: none;
+  }
+
+  .consultas-search {
+    flex: 1 1 calc(100% - 2.6rem);
+  }
+
+  .consultas-aviso {
+    -webkit-line-clamp: 1;
+  }
+
+  .consultas-folio {
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  .consultas-folio small {
+    display: block;
+    font-size: 0.74rem;
+  }
+
+  .consultas-table tbody td .consultas-money,
+  .consultas-table tbody td {
+    white-space: normal;
+  }
+
+  .consultas-table tbody td,
+  .consultas-table thead th {
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+  }
+
+  .consultas-money-zero,
+  .consultas-money-pos,
+  .consultas-money-neg {
+    font-size: 0.74rem;
+  }
+
+  .consultas-folio {
+    font-size: 0.76rem;
+  }
+
+  .consultas-inv-meta > .consultas-avatar,
+  .consultas-inv-meta .consultas-pager--light {
+    display: none;
+  }
+
+  .consultas-inv-meta > div:first-of-type {
+    flex: 1 1 100%;
+  }
+
+  .consultas-inv-fecha {
+    font-size: 0.78rem;
+  }
+
+  .consultas-inv-detalle .consultas-table {
+    min-width: 600px;
+  }
+
+  .consultas-inv-detalle .consultas-table td:first-child {
+    min-width: 150px;
+  }
+
+  .consultas-inv-detalle .consultas-prod-cell .producto-thumb {
+    display: none;
+  }
+}
+
+
+.consultas-aviso--curso {
+  margin: 0.5rem 1rem 0;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+
+@media (max-width: 900px) {
+  .consultas-aviso--curso {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+}

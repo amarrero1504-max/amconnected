@@ -26,12 +26,14 @@ export async function loginConPinServidor(pin, sucursalId) {
   return { user: data.user, error: null };
 }
 
-/** Resuelve un PIN en servidor (siempre exige sesión ya iniciada). */
-export async function resolverPinServidor(pin, sucursalId) {
-  const { res, data } = await postJson('/api/auth/resolve-pin', {
+/** Resuelve un PIN en servidor (sesión obligatoria; expectedUserId limita a esa persona). */
+export async function resolverPinServidor(pin, sucursalId, opts = {}) {
+  const body = {
     pin: String(pin || '').trim(),
     sucursalId: String(sucursalId || 'MAIN'),
-  });
+  };
+  if (opts.expectedUserId) body.expectedUserId = String(opts.expectedUserId);
+  const { res, data } = await postJson('/api/auth/resolve-pin', body);
   if (!res.ok || !data?.ok || !data.user) {
     return { user: null, error: data?.error || 'PIN incorrecto.' };
   }
