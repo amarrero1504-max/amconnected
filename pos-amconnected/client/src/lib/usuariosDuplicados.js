@@ -119,9 +119,16 @@ export function encontrarGruposDuplicadosActivos(usuarios = [], { preferirId = n
  */
 export async function listarUsuariosParaConflictoAlta(supabase) {
   if (!supabase) return { ok: false, error: 'Sin conexión.', usuarios: [] };
+  // Preferir API del host (sin columna pin).
+  try {
+    const { listarUsuariosMatchServidor } = await import('./serverAuth.js');
+    const r = await listarUsuariosMatchServidor();
+    if (r.ok) return { ok: true, usuarios: r.usuarios || [] };
+  } catch {
+    /* fallback vía proxy de sesión */
+  }
   const intentos = [
-    'id, nombre, pin, activo, sucursal_id, rol, tipo_empleado, dispositivo_id, dispositivo_id_2',
-    'id, nombre, pin, activo, sucursal_id, rol, tipo_empleado',
+    'id, nombre, activo, sucursal_id, rol, tipo_empleado, dispositivo_id, dispositivo_id_2',
     'id, nombre, activo, sucursal_id, rol, tipo_empleado',
   ];
   for (const cols of intentos) {
@@ -173,7 +180,7 @@ export function detectarConflictoAltaUsuario(usuarios = [], { nombre, sucursal_i
   if (activos.length > 0) {
     const sample = activos
       .slice(0, 3)
-      .map((u) => `${u.nombre} (PIN ${u.pin || '—'})`)
+      .map((u) => String(u.nombre || '').trim() || '—')
       .join('; ');
     return {
       ok: false,

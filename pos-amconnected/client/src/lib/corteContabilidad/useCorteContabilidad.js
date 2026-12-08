@@ -281,7 +281,6 @@ export function useCorteContabilidad({ supabase, sucursal, modulo, user, calcFn,
         'id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, activo',
         'id, nombre, rol, sucursal_id, tipo_empleado, activo',
         'id, nombre, rol, sucursal_id, activo',
-        '*',
       ];
       let lastErr = null;
       for (const cols of intentos) {

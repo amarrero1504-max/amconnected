@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { wrapSupabaseClient } from './secureTable.js';
 
 function esPlaceholder(val) {
   const s = String(val || '').trim().toLowerCase();
@@ -54,7 +55,10 @@ export let supabaseConfigured = false;
 export function initSupabaseClient() {
   const { url, key } = leerCredencialesSupabase();
   supabaseConfigured = Boolean(url && key);
-  supabase = supabaseConfigured ? createClient(url, key) : null;
+  // Tablas sensibles (usuarios, PINs, efectivo, socios…) van por /api/secure/table.
+  supabase = supabaseConfigured
+    ? wrapSupabaseClient(createClient(url, key))
+    : null;
   return supabase;
 }
 

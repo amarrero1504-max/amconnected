@@ -1319,7 +1319,6 @@ export default function ContVirtual({ supabase, user, libro = 'antonio', sucursa
     const intentos = [
       'id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, turno_id, turno_horario, activo, es_admin_principal',
       'id, nombre, rol, sucursal_id, tipo_empleado, turno_id, turno_horario, activo',
-      '*',
       'id, nombre, rol, sucursal_id, tipo_empleado, activo',
       'id, nombre, rol, sucursal_id, activo',
     ];

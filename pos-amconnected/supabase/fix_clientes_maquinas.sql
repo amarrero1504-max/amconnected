@@ -51,8 +51,8 @@ create table if not exists public.clientes_maquinas_moneda (
 create index if not exists clientes_maquinas_moneda_cliente_idx
   on public.clientes_maquinas_moneda (cliente_id);
 
--- Opcional: si usas RLS, permite lectura/escritura solo vía service role del host.
--- alter table public.clientes_maquinas enable row level security;
--- alter table public.clientes_maquinas_moneda enable row level security;
+-- Acceso solo vía service role del host (ver también fix_rls_lockdown_sensitive.sql).
+alter table public.clientes_maquinas enable row level security;
+alter table public.clientes_maquinas_moneda enable row level security;
 
 notify pgrst, 'reload schema';
