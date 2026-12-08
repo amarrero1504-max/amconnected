@@ -220,21 +220,17 @@ export async function depurarUsuariosDuplicados(supabase, usuarios = [], { user,
   for (const g of grupos) {
     const nombreCanon = mejorNombreDelGrupo(g.todos) || g.conservar.nombre;
     if (nombreCanon && nombreCanon !== g.conservar.nombre) {
-      const { error: eNom } = await supabase
-        .from('usuarios')
-        .update({ nombre: nombreCanon })
-        .eq('id', g.conservar.id);
-      if (eNom) errores.push(`Nombre ${g.conservar.nombre}: ${eNom.message}`);
+      const { updateUsuarioServidor } = await import('./serverAuth.js');
+      const upNom = await updateUsuarioServidor(g.conservar.id, { nombre: nombreCanon });
+      if (!upNom.ok) errores.push(`Nombre ${g.conservar.nombre}: ${upNom.error}`);
       else g.conservar = { ...g.conservar, nombre: nombreCanon };
     }
 
     for (const dup of g.duplicados) {
-      const { error } = await supabase
-        .from('usuarios')
-        .update({ activo: false })
-        .eq('id', dup.id);
-      if (error) {
-        if (String(error.message || '').toLowerCase().includes('activo')) {
+      const { updateUsuarioServidor } = await import('./serverAuth.js');
+      const upDup = await updateUsuarioServidor(dup.id, { activo: false });
+      if (!upDup.ok) {
+        if (String(upDup.error || '').toLowerCase().includes('activo')) {
           return {
             ok: false,
             error: 'Ejecuta supabase/fix_usuarios_activo.sql en Supabase para poder depurar.',
@@ -242,7 +238,7 @@ export async function depurarUsuariosDuplicados(supabase, usuarios = [], { user,
             desactivados,
           };
         }
-        errores.push(`${dup.nombre}: ${error.message}`);
+        errores.push(`${dup.nombre}: ${upDup.error}`);
         continue;
       }
       desactivados.push({
@@ -262,9 +258,7 @@ export async function depurarUsuariosDuplicados(supabase, usuarios = [], { user,
           .limit(5);
         for (const rh of rhRows || []) {
           if (String(rh.usuario_id) === String(g.conservar.id)) continue;
-          await supabase
-            .from('rh_empleados')
-            .update({
+          await (await import('./serverAuth.js')).updateRhEmpleadoServidor(rh.id, {
               estado: 'baja',
               fecha_baja: new Date().toISOString().slice(0, 10),
               motivo_baja: 'Otro',
@@ -272,8 +266,7 @@ export async function depurarUsuariosDuplicados(supabase, usuarios = [], { user,
               recontratable: false,
               motivo_no_recontratable: 'Registro duplicado consolidado',
               updated_at: new Date().toISOString(),
-            })
-            .eq('id', rh.id);
+            });
         }
       } catch {
         // RH opcional: no bloquear depuración POS

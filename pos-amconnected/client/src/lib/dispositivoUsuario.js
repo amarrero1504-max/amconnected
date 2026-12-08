@@ -228,11 +228,13 @@ export async function vincularDispositivoUsuario(supabase, userId, deviceId, use
 
 export async function liberarDispositivoUsuario(supabase, userId) {
   if (!supabase || !userId) return { ok: false, error: 'Sin usuario.' };
-  const { error } = await supabase
-    .from('usuarios')
-    .update({ dispositivo_id: null, dispositivo_id_2: null, dispositivo_vinculado_at: null })
-    .eq('id', userId);
-  if (!error) {
+  const { updateUsuarioDispositivoServidor } = await import('./serverAuth.js');
+  const r = await updateUsuarioDispositivoServidor(userId, {
+    dispositivo_id: null,
+    dispositivo_id_2: null,
+    dispositivo_vinculado_at: null,
+  });
+  if (r.ok) {
     try {
       const { auditarDispositivo } = await import('./auditoriaUso.js');
       void auditarDispositivo(supabase, {
@@ -243,12 +245,13 @@ export async function liberarDispositivoUsuario(supabase, userId) {
     } catch { /* ignore */ }
     return { ok: true };
   }
-  if (faltaColumnaDispositivo(error)) {
-    const { error: e2 } = await supabase
-      .from('usuarios')
-      .update({ dispositivo_id: null, dispositivo_vinculado_at: null })
-      .eq('id', userId);
-    if (!e2) {
+  const msg = String(r.error || '');
+  if (faltaColumnaDispositivo({ message: msg })) {
+    const r2 = await updateUsuarioDispositivoServidor(userId, {
+      dispositivo_id: null,
+      dispositivo_vinculado_at: null,
+    });
+    if (r2.ok) {
       try {
         const { auditarDispositivo } = await import('./auditoriaUso.js');
         void auditarDispositivo(supabase, {
@@ -259,10 +262,10 @@ export async function liberarDispositivoUsuario(supabase, userId) {
       } catch { /* ignore */ }
       return { ok: true };
     }
-    if (faltaColumnaDispositivo(e2)) return { ok: false, error: AVISO_FALTA_DISPOSITIVO };
-    return { ok: false, error: e2.message };
+    if (faltaColumnaDispositivo({ message: r2.error })) return { ok: false, error: AVISO_FALTA_DISPOSITIVO };
+    return { ok: false, error: r2.error };
   }
-  return { ok: false, error: error.message };
+  return { ok: false, error: r.error };
 }
 
 export function etiquetaDispositivoUsuario(user) {

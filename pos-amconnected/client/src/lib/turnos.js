@@ -409,8 +409,9 @@ export async function sincronizarUsuariosConPatron(supabase, patronId) {
   const { data, error } = await supabase.from('usuarios').select('id,turno_horario');
   if (error) return { ok: false, error: error.message, count: 0 };
   const ids = (data || []).filter((u) => parseTurnoHorario(u.turno_horario)?.patron === patronId).map((u) => u.id);
+  const { updateUsuarioServidor } = await import('./serverAuth.js');
   for (const id of ids) {
-    await supabase.from('usuarios').update({ turno_horario: horario, turno_id: null }).eq('id', id);
+    await updateUsuarioServidor(id, { turno_horario: horario, turno_id: null });
   }
   return { ok: true, count: ids.length };
 }

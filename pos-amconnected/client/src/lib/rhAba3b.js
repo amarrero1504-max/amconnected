@@ -57,22 +57,16 @@ function errorCheckTipoEmpleado(error) {
   return error?.code === '23514' && msg.includes('tipo_empleado');
 }
 
-/** Inserta expediente. Si la base aún no acepta tipo administrador, lo guarda como indirecto con rol Administrador. */
-async function insertarRhEmpleado(supabase, row) {
-  const res = await supabase.from('rh_empleados').insert([row]).select('*').single();
-  if (!res.error) return { data: res.data, error: null };
-  if (row.tipo_empleado === 'administrador' && errorCheckTipoEmpleado(res.error)) {
-    const retry = await supabase.from('rh_empleados').insert([{
-      ...row,
-      tipo_empleado: 'indirecto',
-      rol_sistema: 'Administrador',
-      sucursal_id: 'MAIN',
-      puesto: row.puesto || 'Administrador',
-    }]).select('*').single();
-    if (!retry.error) return { data: retry.data, error: null };
-    return { data: null, error: retry.error };
-  }
-  return { data: null, error: res.error };
+/** Inserta expediente vía API segura (admin principal). Compat de tipo administrador en el servidor. */
+async function insertarRhEmpleado(_supabase, row) {
+  const { insertRhEmpleadoServidor } = await import('./serverAuth.js');
+  return insertRhEmpleadoServidor(row);
+}
+
+/** Actualiza expediente vía API segura (admin principal). */
+async function updateRhEmpleadoRow(id, patch) {
+  const { updateRhEmpleadoServidor } = await import('./serverAuth.js');
+  return updateRhEmpleadoServidor(id, patch);
 }
 
 function round2(n) {
@@ -287,7 +281,7 @@ async function sincronizarUsuarioPosActivo(supabase, emp, activo) {
   }
 
   if (!emp.usuario_id && ids.length === 1) {
-    await supabase.from('rh_empleados').update({ usuario_id: ids[0] }).eq('id', emp.id);
+    await updateRhEmpleadoRow(emp.id, { usuario_id: ids[0] });
   }
   return { ok: true, ids };
 }
@@ -392,26 +386,22 @@ export async function cambiarTiendaEmpleadoPosYRh(supabase, usuario, sucursalNue
     }
   }
 
-  const { error } = await supabase
-    .from('usuarios')
-    .update({ sucursal_id: suc, tipo_empleado: 'tienda' })
-    .eq('id', usuario.id);
-  if (error) {
-    if (error.code === '23505' || String(error.message || '').includes('duplicate')) {
+  const { updateUsuarioServidor } = await import('./serverAuth.js');
+  const upUsr = await updateUsuarioServidor(usuario.id, { sucursal_id: suc, tipo_empleado: 'tienda' });
+  if (!upUsr.ok) {
+    const msg = String(upUsr.error || '');
+    if (msg.includes('duplicate') || msg.includes('23505')) {
       return { ok: false, error: `PIN duplicado en ${etiquetaTienda(suc)}. Cambia el PIN antes de moverlo.` };
     }
-    if (String(error.message || '').includes('sucursal_id')) {
+    if (msg.includes('sucursal_id')) {
       return { ok: false, error: 'Ejecuta supabase/fix_usuarios_sucursal.sql en Supabase.' };
     }
-    return { ok: false, error: error.message };
+    return { ok: false, error: upUsr.error };
   }
 
   const rh = await buscarExpedienteRhDeUsuario(supabase, { ...usuario, sucursal_id: suc });
   if (rh.ok && rh.empleado && rh.empleado.tipo_empleado !== 'indirecto') {
-    await supabase
-      .from('rh_empleados')
-      .update({ sucursal_id: suc, updated_at: new Date().toISOString() })
-      .eq('id', rh.empleado.id);
+    await updateRhEmpleadoRow(rh.empleado.id, { sucursal_id: suc, updated_at: new Date().toISOString() });
     await registrarMovimiento(supabase, {
       empleadoId: rh.empleado.id,
       tipo: 'edicion',
@@ -464,10 +454,7 @@ export async function cambiarTiendaDesdeRh(supabase, empleadoRh, sucursalNueva, 
   if (origen === suc) {
     return { ok: false, error: `${nombreCompletoRh(empleadoRh)} ya está en ${etiquetaTienda(suc)}.` };
   }
-  const { error } = await supabase
-    .from('rh_empleados')
-    .update({ sucursal_id: suc, updated_at: new Date().toISOString() })
-    .eq('id', empleadoRh.id);
+  const { error } = await updateRhEmpleadoRow(empleadoRh.id, { sucursal_id: suc, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: error.message };
   await registrarMovimiento(supabase, {
     empleadoId: empleadoRh.id,
@@ -497,7 +484,7 @@ export async function asegurarExpedienteRhDesdeUsuario(supabase, usuario, { user
   if (!prev.ok) return prev;
   if (prev.empleado && expedienteRhCompatibleConUsuario(usuario, prev.empleado)) {
     if (!prev.empleado.usuario_id) {
-      await supabase.from('rh_empleados').update({ usuario_id: usuario.id }).eq('id', prev.empleado.id);
+      await updateRhEmpleadoRow(prev.empleado.id, { usuario_id: usuario.id });
       return { ok: true, empleado: { ...prev.empleado, usuario_id: usuario.id }, creado: false };
     }
     return { ok: true, empleado: prev.empleado, creado: false };
@@ -533,7 +520,7 @@ export async function asegurarExpedienteRhDesdeUsuario(supabase, usuario, { user
   }
   const data = ins.data;
   const folio = `RH-${String(data.id).replace(/-/g, '').slice(0, 8).toUpperCase()}`;
-  await supabase.from('rh_empleados').update({ folio }).eq('id', data.id);
+  await updateRhEmpleadoRow(data.id, { folio });
   await registrarMovimiento(supabase, {
     empleadoId: data.id,
     tipo: estadoInicial === 'baja' ? 'baja' : 'alta',
@@ -750,11 +737,11 @@ async function vincularOCrearUsuarioAdministrador(supabase, emp, { pin } = {}) {
   }
 
   const ligar = async (usuario, mensaje) => {
-    await supabase.from('rh_empleados').update({
+    await updateRhEmpleadoRow(emp.id, {
       usuario_id: usuario.id,
       rol_sistema: 'Administrador',
       updated_at: new Date().toISOString(),
-    }).eq('id', emp.id);
+    });
     return {
       ok: true,
       usuario,
@@ -813,11 +800,11 @@ async function vincularOCrearUsuarioAdministrador(supabase, emp, { pin } = {}) {
     return { ok: false, error: msg };
   }
   const data = created.user;
-  await supabase.from('rh_empleados').update({
+  await updateRhEmpleadoRow(emp.id, {
     usuario_id: data.id,
     rol_sistema: 'Administrador',
     updated_at: new Date().toISOString(),
-  }).eq('id', emp.id);
+  });
   return {
     ok: true,
     usuario: data,
@@ -903,7 +890,7 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
   if (!conflicto.ok && conflicto.tipo === 'activo') {
     const match = conflicto.matches?.[0];
     if (match?.id) {
-      await supabase.from('rh_empleados').update({ usuario_id: match.id, updated_at: new Date().toISOString() }).eq('id', emp.id);
+      await updateRhEmpleadoRow(emp.id, { usuario_id: match.id, updated_at: new Date().toISOString() });
       {
         const { updateUsuarioServidor } = await import('./serverAuth.js');
         await updateUsuarioServidor(match.id, {
@@ -952,7 +939,7 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
         return { ok: false, error: up.error };
       }
     }
-    await supabase.from('rh_empleados').update({ usuario_id: baja.id, updated_at: new Date().toISOString() }).eq('id', emp.id);
+    await updateRhEmpleadoRow(emp.id, { usuario_id: baja.id, updated_at: new Date().toISOString() });
     return {
       ok: true,
       usuario: { ...baja, activo: true },
@@ -998,10 +985,10 @@ export async function crearOVincularUsuarioPosDesdeRh(supabase, emp, {
   }
   const data = created.user;
 
-  await supabase.from('rh_empleados').update({
+  await updateRhEmpleadoRow(emp.id, {
     usuario_id: data.id,
     updated_at: new Date().toISOString(),
-  }).eq('id', emp.id);
+  });
 
   await registrarMovimiento(supabase, {
     empleadoId: emp.id,
@@ -1182,7 +1169,7 @@ export async function altaEmpleadoRh(supabase, form = {}, { user } = {}) {
   const data = ins.data;
 
   const folio = `RH-${String(data.id).replace(/-/g, '').slice(0, 8).toUpperCase()}`;
-  await supabase.from('rh_empleados').update({ folio }).eq('id', data.id);
+  await updateRhEmpleadoRow(data.id, { folio });
 
   await registrarMovimiento(supabase, {
     empleadoId: data.id,
@@ -1331,19 +1318,9 @@ export async function editarEmpleadoRh(supabase, empleadoId, patch = {}, { user 
     );
   }
 
-  let { data, error } = await supabase
-    .from('rh_empleados')
-    .update(upd)
-    .eq('id', empleadoId)
-    .select('*')
-    .single();
+  let { data, error } = await updateRhEmpleadoRow(empleadoId, upd);
   if (error && upd.tipo_empleado === 'administrador' && errorCheckTipoEmpleado(error)) {
-    const retry = await supabase
-      .from('rh_empleados')
-      .update({ ...upd, tipo_empleado: 'indirecto', rol_sistema: 'Administrador', sucursal_id: 'MAIN' })
-      .eq('id', empleadoId)
-      .select('*')
-      .single();
+    const retry = await updateRhEmpleadoRow(empleadoId, { ...upd, tipo_empleado: 'indirecto', rol_sistema: 'Administrador', sucursal_id: 'MAIN' });
     data = retry.data;
     error = retry.error;
   }
@@ -1426,12 +1403,7 @@ export async function darDeBajaEmpleadoRh(supabase, empleadoId, opts = {}, { use
     updated_at: new Date().toISOString(),
   };
 
-  const { data, error } = await supabase
-    .from('rh_empleados')
-    .update(upd)
-    .eq('id', empleadoId)
-    .select('*')
-    .single();
+  const { data, error } = await updateRhEmpleadoRow(empleadoId, upd);
   if (error) return { ok: false, error: error.message };
 
   const sync = await sincronizarUsuarioPosActivo(supabase, data, false);
@@ -1550,7 +1522,7 @@ export async function darDeBajaUsuarioPosYRh(supabase, usuario, opts = {}, { use
     if (!recontratable && !upd.motivo_no_recontratable) {
       return { ok: false, error: 'Si no es recontratable, indica el motivo.' };
     }
-    await supabase.from('rh_empleados').update(upd).eq('id', ens.empleado.id);
+    await updateRhEmpleadoRow(ens.empleado.id, upd);
     return {
       ok: true,
       empleado: { ...ens.empleado, ...upd },
@@ -1655,10 +1627,7 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
   }
 
   if (!emp.usuario_id) {
-    await supabase
-      .from('rh_empleados')
-      .update({ usuario_id: usuario.id, updated_at: new Date().toISOString() })
-      .eq('id', emp.id);
+    await updateRhEmpleadoRow(emp.id, { usuario_id: usuario.id, updated_at: new Date().toISOString() });
     emp = { ...emp, usuario_id: usuario.id };
   }
 
@@ -1676,14 +1645,11 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
         suc,
       );
       if (String(emp.sucursal_id || '') !== String(suc)) {
-        await supabase
-          .from('rh_empleados')
-          .update({
+        await updateRhEmpleadoRow(emp.id, {
             sucursal_id: suc,
             tipo_empleado: form.tipo_empleado === 'indirecto' ? 'indirecto' : (emp.tipo_empleado || 'tienda'),
             updated_at: new Date().toISOString(),
-          })
-          .eq('id', emp.id);
+          });
       }
     }
   }
@@ -1709,9 +1675,7 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
     .eq('id', emp.id)
     .maybeSingle();
   if (checkRh && checkRh.estado !== 'activo') {
-    await supabase
-      .from('rh_empleados')
-      .update({
+    await updateRhEmpleadoRow(emp.id, {
         estado: 'activo',
         fecha_baja: null,
         motivo_baja: null,
@@ -1719,8 +1683,7 @@ export async function reactivarUsuarioPosYRh(supabase, usuario, { pinAdminPrinci
         recontratable: true,
         usuario_id: emp.usuario_id || usuario.id,
         updated_at: new Date().toISOString(),
-      })
-      .eq('id', emp.id);
+      });
   }
 
   return {
@@ -1841,12 +1804,7 @@ async function aplicarRecontratacion(supabase, emp, form, user) {
     if (!upd.puesto) upd.puesto = 'Cubre turnos';
   }
 
-  const { data, error } = await supabase
-    .from('rh_empleados')
-    .update(upd)
-    .eq('id', emp.id)
-    .select('*')
-    .single();
+  const { data, error } = await updateRhEmpleadoRow(emp.id, upd);
   if (error) return { ok: false, error: error.message };
 
   if (reingresoComoCt) return completarReingresoComoCubreTurno(supabase, { emp, data, upd, form, user });
@@ -1867,10 +1825,7 @@ async function aplicarRecontratacion(supabase, emp, form, user) {
   // Vincular usuario POS si faltaba (para que Activos y Usuarios queden alineados).
   const preferId = data.usuario_id || (syncAct?.ids || [])[0] || null;
   if (!data.usuario_id && preferId) {
-    await supabase
-      .from('rh_empleados')
-      .update({ usuario_id: preferId, updated_at: new Date().toISOString() })
-      .eq('id', emp.id);
+    await updateRhEmpleadoRow(emp.id, { usuario_id: preferId, updated_at: new Date().toISOString() });
     data.usuario_id = preferId;
   }
 
@@ -1895,14 +1850,11 @@ async function aplicarRecontratacion(supabase, emp, form, user) {
     .eq('id', emp.id)
     .maybeSingle();
   if (checkRh && checkRh.estado !== 'activo') {
-    await supabase
-      .from('rh_empleados')
-      .update({
+    await updateRhEmpleadoRow(emp.id, {
         ...upd,
         usuario_id: checkRh.usuario_id || data.usuario_id || preferId || null,
         updated_at: new Date().toISOString(),
-      })
-      .eq('id', emp.id);
+      });
     data.estado = 'activo';
   }
 

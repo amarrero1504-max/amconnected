@@ -385,7 +385,8 @@ export async function eliminarClienteMaquinas(supabase, cliente, { desactivarUsu
   const id = cliente.id;
 
   if (desactivarUsuario && cliente.usuario_id && supabase && !String(cliente.usuario_id).startsWith('local-')) {
-    await supabase.from('usuarios').update({ activo: false }).eq('id', cliente.usuario_id);
+    const { updateUsuarioServidor } = await import('./serverAuth.js');
+    await updateUsuarioServidor(cliente.usuario_id, { activo: false });
   }
 
   if (!supabase || String(id).startsWith('local-')) {
