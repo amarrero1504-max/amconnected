@@ -494,8 +494,8 @@ export default function Checador({ inventario, supabase, sucursal, user, sucursa
 
       // PIN temporal de cobertura CT (aceptada): sirve para entrada/salida en Reloj.
       try {
-        const { validarPinTemporalCt, construirUsuarioDesdeSolicitudCt } = await import('../lib/cubreSolicitudes.js');
-        const pinTemp = await validarPinTemporalCt(supabase, p, sucursal);
+        const { validarPinTemporalCtVerificar, construirUsuarioDesdeSolicitudCt } = await import('../lib/cubreSolicitudes.js');
+        const pinTemp = await validarPinTemporalCtVerificar(supabase, p, sucursal);
         if (pinTemp.ok && pinTemp.solicitud) {
           const u = construirUsuarioDesdeSolicitudCt(pinTemp.solicitud);
           setPendienteChecador(null);

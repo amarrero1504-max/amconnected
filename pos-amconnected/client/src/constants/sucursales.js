@@ -1,10 +1,10 @@
 /**
- * Tiendas base:
+ * Tiendas base (white-label / nuevos clientes):
  * - MAIN  = Central de administración (panel admin; no es almacén)
  * - CEDIS = Almacén central / inventario de la cadena
- * - FUSION, 3Bn = tiendas de venta
+ * Las tiendas de venta se agregan por cliente (Configuración / extras locales).
  */
-export const SUCURSALES_BASE = ['MAIN', 'CEDIS', 'FUSION', '3B2', '3B3', '3B5', '3B6', '3B7', '3B9', '3B10'];
+export const SUCURSALES_BASE = ['MAIN', 'CEDIS'];
 
 /** Panel administrativo (login hub, no fijable como caja). */
 export const CENTRAL_ADMIN = 'MAIN';
@@ -34,22 +34,6 @@ const ALIAS_A_CODIGO = {
   CENTRAL: 'MAIN',
   CENTRAL_ADMIN: 'MAIN',
   ADMINISTRACION: 'MAIN',
-  // Histórico: recolecciones guardaban "Fusión" / "FUSIÓN" y no cuadraban con FUSION.
-  FUSION: 'FUSION',
-  // Colonias → código (altas / CT a veces guardan el nombre en vez de 3Bn).
-  DEL_VALLE: '3B7',
-  DELVALLE: '3B7',
-  PUEBLO_NUEVO: '3B2',
-  PUEBLONUEVO: '3B2',
-  PETROLEOS: '3B3',
-  LOMAS_DOS: '3B5',
-  LOMASDOS: '3B5',
-  SOLIDARIDAD: '3B6',
-  BUENOS_AIRES: '3B9',
-  BUENOSAIRES: '3B9',
-  EL_MEZQUITE: '3B10',
-  ELMEZQUITE: '3B10',
-  MEZQUITE: '3B10',
 };
 
 export function normalizarCodigoTienda(s) {
@@ -59,15 +43,11 @@ export function normalizarCodigoTienda(s) {
     .replace(/\s+/g, '_');
   if (!c) return '';
   if (ALIAS_A_CODIGO[c]) return ALIAS_A_CODIGO[c];
-  // "3B7_DEL_VALLE" / "3B7-DEL-VALLE" → 3B7
-  const m = c.match(/^(3B\d+)/);
-  if (m) return m[1];
   return c;
 }
 
 /**
- * Variantes históricas del mismo código (p. ej. Fusión vs FUSION)
- * para consultas .in() sobre datos ya guardados.
+ * Variantes históricas del mismo código para consultas .in() sobre datos ya guardados.
  */
 export function equivalentesCodigoTienda(codigo) {
   const c = normalizarCodigoTienda(codigo);
@@ -77,28 +57,6 @@ export function equivalentesCodigoTienda(codigo) {
     if (canon !== c) continue;
     out.add(alias);
     out.add(alias.replace(/_/g, ' '));
-  }
-  if (c === 'FUSION') {
-    out.add('Fusión');
-    out.add('FUSIÓN');
-    out.add('Fusion');
-    out.add('fusion');
-  }
-  if (c === '3B7') {
-    out.add('Del Valle');
-    out.add('DEL_VALLE');
-    out.add('DELVALLE');
-    out.add('3B7 Del Valle');
-    out.add('3B7_DEL_VALLE');
-  }
-  if (c === '3B10') {
-    out.add('El Mezquite');
-    out.add('EL MEZQUITE');
-    out.add('EL_MEZQUITE');
-    out.add('ELMEZQUITE');
-    out.add('MEZQUITE');
-    out.add('3B10 El Mezquite');
-    out.add('3B10_EL_MEZQUITE');
   }
   const ubi = UBICACION_SUCURSALES[c];
   if (ubi?.nombre) {
@@ -110,7 +68,7 @@ export function equivalentesCodigoTienda(codigo) {
 }
 
 /**
- * Misma tienda aunque el texto histórico cambie (Fusión, FUSIÓN, Fusion, fusion → FUSION).
+ * Misma tienda aunque el texto histórico cambie.
  */
 export function mismaTienda(a, b) {
   const na = normalizarCodigoTienda(a);
@@ -191,17 +149,11 @@ export function codigoTiendaValido(codigo) {
   return listarSucursales().includes(c);
 }
 
-/** Ubicación coloquial + coords (Nogales, Sonora) para CT / Google Maps. */
-export const UBICACION_SUCURSALES = {
-  FUSION: { nombre: 'Fusión', lat: 31.320189, lon: -110.943909 },
-  '3B2': { nombre: 'Pueblo Nuevo', lat: 31.300544, lon: -110.923907 },
-  '3B3': { nombre: 'Petróleos', lat: 31.300544, lon: -110.936193 },
-  '3B5': { nombre: 'Lomas Dos', lat: 31.289624, lon: -110.931254 },
-  '3B6': { nombre: 'Solidaridad', lat: 31.294967, lon: -110.915074 },
-  '3B7': { nombre: 'Del Valle', lat: 31.309213, lon: -110.930617 },
-  '3B9': { nombre: 'Buenos Aires', lat: 31.329842, lon: -110.943361 },
-  '3B10': { nombre: 'El Mezquite', lat: 31.301250, lon: -110.937966 },
-};
+/**
+ * Ubicación coloquial + coords opcionales (por cliente).
+ * Vacío por defecto: cada empresa añade sus tiendas y ubicaciones.
+ */
+export const UBICACION_SUCURSALES = {};
 
 export function ubicacionSucursal(codigo) {
   const c = normalizarCodigoTienda(codigo);
@@ -209,14 +161,14 @@ export function ubicacionSucursal(codigo) {
   return UBICACION_SUCURSALES[c] || null;
 }
 
-/** Nombre de colonia/zona (p. ej. "Pueblo Nuevo"); vacío si no está definido. */
+/** Nombre de colonia/zona; vacío si no está definido. */
 export function nombreUbicacionSucursal(codigo) {
   const u = ubicacionSucursal(codigo);
   return String(u?.nombre || '').trim();
 }
 
 /**
- * Etiqueta de tienda. Tiendas con colonia conocida: "3B2 Pueblo Nuevo".
+ * Etiqueta de tienda.
  * MAIN / CEDIS conservan su etiqueta administrativa.
  */
 export function etiquetaTienda(codigo) {
@@ -224,17 +176,12 @@ export function etiquetaTienda(codigo) {
   if (esCentralAdmin(s)) return 'Central de administración (MAIN)';
   if (esAlmacenCentral(s)) return 'CEDIS · centro de distribución';
   if (esSucursalRuta(s)) return 'Venta en ruta';
-  if (s === 'FUSION') {
-    return nombreUbicacionSucursal(s) || 'Fusión';
-  }
   if (/^CE-/i.test(s)) {
     const slug = s.slice(3);
-    return slug ? `Socio 3B · ${slug}` : 'Socio 3B';
+    return slug ? `Socio · ${slug}` : 'Socio';
   }
-  if (/^3B\d+$/i.test(s)) {
-    const nombre = nombreUbicacionSucursal(s);
-    return nombre ? `${s} ${nombre}` : s;
-  }
+  const nombre = nombreUbicacionSucursal(s);
+  if (nombre) return `${s} ${nombre}`;
   return s || String(codigo || '');
 }
 
@@ -380,15 +327,11 @@ export function sucursalInicial() {
 
 /**
  * Token corto para folios de inventario (ingresos, compras, traspasos).
- * 3B5 → 5, 3B10 → 10, FUSION → FUS, CEDIS → CED, MAIN → M.
- * Así cada sucursal tiene folios distintos aunque el consecutivo coincida.
+ * CEDIS → CED, MAIN → M; otros códigos usan un compacto de hasta 8 chars.
  */
 export function tokenFolioSucursal(codigo) {
   const c = normalizarCodigoTienda(codigo);
   if (!c) return 'X';
-  const m3b = c.match(/^3B(\d+)$/i);
-  if (m3b) return m3b[1];
-  if (c === 'FUSION') return 'FUS';
   if (c === 'CEDIS') return 'CED';
   if (c === 'MAIN') return 'M';
   const compacto = c.replace(/[^A-Z0-9]/g, '').slice(0, 8);

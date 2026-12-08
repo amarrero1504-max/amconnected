@@ -1098,50 +1098,57 @@ export async function marcarCumplidaCt(supabase, solicitudId) {
 
 /**
  * Valida PIN temporal activo para una sucursal (login en caja).
- * Devuelve errores claros si el PIN existe pero no aplica (otra tienda, otro día, vencido).
- * @returns {{ ok: true, solicitud } | { ok: false, error?: string, razon?: string, faltaTabla?: boolean }}
+ * La verificación corre en el servidor (rate-limit + service role); el browser
+ * ya no consulta pos_cubre_solicitudes por pin_temporal con la anon key.
+ * @returns {{ ok: true, solicitud, usuario? } | { ok: false, error?: string, razon?: string, faltaTabla?: boolean }}
  */
-export async function validarPinTemporalCt(supabase, pin, sucursal, ahora = new Date()) {
-  if (!supabase) return { ok: false };
+export async function validarPinTemporalCt(_supabase, pin, sucursal, _ahora = new Date(), opts = {}) {
   const p = normalizarPinComparacion(pin);
   const suc = normalizarCodigoTienda(sucursal);
   if (!p || !suc) return { ok: false };
 
-  // Buscar por PIN sin filtrar tienda/estado para poder diagnosticar.
-  const { data, error } = await supabase
-    .from('pos_cubre_solicitudes')
-    .select('*')
-    .eq('pin_temporal', p)
-    .in('estado', ['aceptada', 'cumplida'])
-    .order('aceptada_at', { ascending: false })
-    .limit(10);
-
-  if (error) {
-    if (faltaTabla(error)) {
-      return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true, razon: 'falta_tabla' };
+  try {
+    const { verifyPinTemporalCtServidor } = await import('./serverAuth.js');
+    const r = await verifyPinTemporalCtServidor(p, suc, {
+      login: opts.login !== false,
+    });
+    if (r.faltaTabla || r.razon === 'falta_tabla') {
+      return {
+        ok: false,
+        error: r.error || AVISO_FALTA_CUBRE_SOLICITUDES,
+        faltaTabla: true,
+        razon: 'falta_tabla',
+      };
     }
-    // Columna aceptada_at puede faltar: reintentar sin order
-    const retry = await supabase
-      .from('pos_cubre_solicitudes')
-      .select('*')
-      .eq('pin_temporal', p)
-      .in('estado', ['aceptada', 'cumplida'])
-      .limit(10);
-    if (retry.error) {
-      if (faltaTabla(retry.error)) {
-        return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true, razon: 'falta_tabla' };
-      }
-      return { ok: false };
+    if (r.match && (r.solicitud || r.usuario)) {
+      const solicitud = r.solicitud || {};
+      return {
+        ok: true,
+        solicitud,
+        usuario: r.usuario || construirUsuarioDesdeSolicitudCt(solicitud),
+      };
     }
-    if (!retry.data?.length) return { ok: false };
-    return resolverPinTemporalEncontrado(retry.data, suc, ahora);
+    if (r.error && r.razon) {
+      return { ok: false, error: r.error, razon: r.razon };
+    }
+    return { ok: false };
+  } catch {
+    return { ok: false };
   }
-
-  if (!data?.length) return { ok: false };
-  return resolverPinTemporalEncontrado(data, suc, ahora);
 }
 
-function resolverPinTemporalEncontrado(rows, sucursalLogin, ahora) {
+/**
+ * Misma validación sin crear cookie de sesión (checador / firma / CxC).
+ */
+export async function validarPinTemporalCtVerificar(supabase, pin, sucursal, ahora = new Date()) {
+  return validarPinTemporalCt(supabase, pin, sucursal, ahora, { login: false });
+}
+
+/**
+ * Resuelve filas ya obtenidas (solo tests / lógica de ventana).
+ * No consultar la DB desde el browser por pin_temporal.
+ */
+export function resolverPinTemporalEncontrado(rows, sucursalLogin, ahora) {
   const mismaTienda = (rows || []).filter(
     (s) => normalizarCodigoTienda(s.sucursal_id) === sucursalLogin,
   );
@@ -1150,7 +1157,6 @@ function resolverPinTemporalEncontrado(rows, sucursalLogin, ahora) {
   const activa = mismaTienda.find((s) => pinTemporalCtActivo(s, ahora));
   if (activa) return { ok: true, solicitud: activa };
 
-  // Misma tienda pero aún no es el día / ya venció
   if (mismaTienda.length) {
     const s = mismaTienda[0];
     const dia = normalizarFechaYmd(s.fecha);
@@ -1184,7 +1190,6 @@ function resolverPinTemporalEncontrado(rows, sucursalLogin, ahora) {
     }
   }
 
-  // PIN de otra tienda
   const otra = candidatas[0];
   if (otra && normalizarCodigoTienda(otra.sucursal_id) !== sucursalLogin) {
     return {

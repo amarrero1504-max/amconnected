@@ -1009,9 +1009,9 @@ function App() {
     // PIN temporal de cobertura CT (aceptada: solo esa tienda/fecha).
     try {
       const { validarPinTemporalCt, construirUsuarioDesdeSolicitudCt } = await import('./lib/cubreSolicitudes.js');
-      const pinTemp = await validarPinTemporalCt(supabase, p, sucursal);
-      if (pinTemp.ok && pinTemp.solicitud) {
-        const u = construirUsuarioDesdeSolicitudCt(pinTemp.solicitud);
+      const pinTemp = await validarPinTemporalCt(supabase, p, sucursal, new Date(), { login: true });
+      if (pinTemp.ok && (pinTemp.usuario || pinTemp.solicitud)) {
+        const u = pinTemp.usuario || construirUsuarioDesdeSolicitudCt(pinTemp.solicitud);
         await completarLogin(u, { cubreTurno: true });
         return;
       }

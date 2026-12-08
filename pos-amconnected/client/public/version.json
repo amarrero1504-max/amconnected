@@ -1,20 +1,20 @@
 {
   "version": "1.1.0",
-  "buildId": "a52ef08",
-  "branch": "cursor/pos-amconnected-version-bump-5d3c",
-  "builtAt": "2026-12-08T07:14:30.000Z",
-  "title": "Gr\u00e1ficas con captura manual del auditor",
-  "summary": "Reportes \u2192 Gr\u00e1ficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "buildId": "c5bb288",
+  "branch": "cursor/pos-amconnected-ct-pin-server-5d3c",
+  "builtAt": "2026-12-08T07:25:13.937Z",
+  "title": "Gráficas con captura manual del auditor",
+  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
-    "Move Socio 3B PIN login to the server and fix rate-limit IP keying. (#27)",
-    "Gr\u00e1ficas: solo datos manuales del auditor (campo 1 y 2)",
+    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
-    "Harden pos-amconnected publish: repartidores API and remaining XSS (#25)",
-    "Remove name-based admin backdoor and fix liquidation XSS (#24)",
-    "Move RH and privileged user writes to principal-admin APIs (#23)",
-    "Move cover-team mobile PIN checks to the server. (#21)",
-    "Update client version.json from SPA build"
+    "Resolve main merge; restore principal admin PIN login; drop 3B stores",
+    "Update version.json after CT temporary PIN server build",
+    "Move cover-team temporary PIN validation to the server",
+    "Deduplicate socio-pin changelog entry in version.json",
+    "Update pos-amconnected version.json for socio-pin security release",
+    "Move Socio 3B PIN login to the server and fix rate-limit IP keying. (#27)"
   ]
 }

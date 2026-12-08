@@ -15,16 +15,8 @@ export const DIAS_INVENTARIO = [
   { id: 0, label: 'Domingo' },
 ];
 
-/** Calendario fijo semanal por sucursal (día de la semana). */
-export const CALENDARIO_INVENTARIO_BASE = {
-  '3B5': 1,
-  '3B2': 2,
-  FUSION: 4,
-  '3B6': 5,
-  '3B7': 5,
-  '3B9': 6,
-  '3B10': 6,
-};
+/** Calendario fijo semanal por sucursal (día de la semana). Vacío: cada cliente lo define. */
+export const CALENDARIO_INVENTARIO_BASE = {};
 
 export const EVENTO_CALENDARIO_INVENTARIO = 'pos3b-calendario-inventario';
 

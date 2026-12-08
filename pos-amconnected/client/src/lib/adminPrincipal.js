@@ -45,7 +45,7 @@ export function omitirAdminPrincipalOculto(lista) {
 export async function verificarAdminPrincipal(supabase, pin, _sucursal) {
   const credencial = String(pin || '').trim();
   const auth = await verificarPinAdministradorGlobal(supabase, credencial);
-  if (auth.ok && esAdministradorPrincipal(auth.user) && !esCuentaAdminPrincipalOculta(auth.user)) {
+  if (auth.ok && esAdministradorPrincipal(auth.user)) {
     return auth;
   }
   const { entrarConPun } = await import('./punAdminPrincipal.js');

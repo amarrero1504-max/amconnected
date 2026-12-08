@@ -19,7 +19,7 @@ export async function resolverFirmanteInventario(supabase, pin, sucursal, {
 
   try {
     const mod = validarPinCt ? null : await import('./cubreSolicitudes.js');
-    const validar = validarPinCt || mod.validarPinTemporalCt;
+    const validar = validarPinCt || mod.validarPinTemporalCtVerificar;
     const pinTemp = await validar(supabase, pin, sucursal, ahora);
     if (pinTemp.ok && pinTemp.solicitud) {
       const nombre = String(pinTemp.solicitud.ct_nombre || '').trim() || 'Cubre turno';
