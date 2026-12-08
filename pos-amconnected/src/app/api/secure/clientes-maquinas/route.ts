@@ -70,6 +70,16 @@ function sanitizePatch(raw: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+function faltaTablaClientes(error: { code?: string; message?: string } | null): boolean {
+  const msg = String(error?.message || "").toLowerCase();
+  return (
+    error?.code === "42P01" ||
+    msg.includes("clientes_maquinas") ||
+    msg.includes("schema cache") ||
+    msg.includes("does not exist")
+  );
+}
+
 /**
  * CRUD de socios (clientes_maquinas) solo admin principal.
  * PIN y usuario_id no se escriben aquí (usar /api/secure/socio-pin y usuarios).
@@ -138,6 +148,16 @@ export async function POST(request: Request) {
         error = retry.error;
       }
       if (error) {
+        if (faltaTablaClientes(error)) {
+          return Response.json(
+            {
+              ok: false,
+              error:
+                "Falta la tabla clientes_maquinas. Ejecuta supabase/fix_clientes_maquinas.sql en Supabase.",
+            },
+            { status: 503 },
+          );
+        }
         return Response.json({ ok: false, error: error.message }, { status: 500 });
       }
       return Response.json({ ok: true, cliente: stripPin(data as Record<string, unknown>) });

@@ -65,17 +65,30 @@ export async function POST(request: Request) {
       .eq("activo", true)
       .limit(5);
 
-    if (error && String(error.message || "").toLowerCase().includes("pin_acceso")) {
-      noteLoginFailure(key);
-      return Response.json({
-        ok: true,
-        match: false,
-        aviso:
-          "Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase para habilitar PIN Socio 3B.",
-      });
-    }
     if (error) {
+      const msg = String(error.message || "").toLowerCase();
       noteLoginFailure(key);
+      if (
+        msg.includes("clientes_maquinas") ||
+        msg.includes("schema cache") ||
+        msg.includes("does not exist") ||
+        error.code === "42P01"
+      ) {
+        return Response.json({
+          ok: true,
+          match: false,
+          aviso:
+            "Falta la tabla clientes_maquinas. Ejecuta supabase/fix_clientes_maquinas.sql en Supabase.",
+        });
+      }
+      if (msg.includes("pin_acceso")) {
+        return Response.json({
+          ok: true,
+          match: false,
+          aviso:
+            "Ejecuta supabase/fix_clientes_maquinas_pin.sql en Supabase para habilitar PIN Socio.",
+        });
+      }
       return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
 

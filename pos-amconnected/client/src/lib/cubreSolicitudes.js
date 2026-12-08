@@ -724,180 +724,88 @@ export async function solicitarCt(supabase, payload = {}, opts = {}) {
     notas: payload.notas || null,
   };
 
-  const { data, error } = await supabase.from('pos_cubre_solicitudes').insert([row]).select('*').single();
-  if (error) {
-    if (faltaTabla(error)) return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
-    return { ok: false, error: error.message };
-  }
-
-  const mapsSolicitud = urlGoogleMapsSucursal(sucursal_id);
-  await crearNotificacion(supabase, {
-    sucursal_id,
-    tipo: 'ct_solicitud',
-    ref_tabla: 'pos_cubre_solicitudes',
-    ref_id: data.id,
-    titulo: `CT solicitado · ${etiquetaTienda(sucursal_id)}`,
-    mensaje: (
-      `${ct.nombre}: te solicitan cubrir ${fecha}`
-      + (payload.turno_etiqueta ? ` (${payload.turno_etiqueta})` : '')
-      + ` en ${etiquetaTienda(sucursal_id)}. `
-      + `Solicitó: ${row.solicitado_por_nombre || 'caja'}.`
-      + (mapsSolicitud ? ` Maps: ${mapsSolicitud}` : '')
-    ),
-  });
-
-  return {
-    ok: true,
-    solicitud: data,
-    canceladasPrevias,
-    mensaje: (
-      (canceladasPrevias
-        ? `Se canceló la solicitud anterior. Nueva solicitud a ${ct.nombre}`
-        : `Solicitud enviada a ${ct.nombre}`)
-      + ` para ${etiquetaTienda(sucursal_id)} · ${fecha}. `
-      + 'El CT la ve en su celular (PIN móvil). Al aceptar se genera PIN temporal solo para esa tienda/fecha.'
-    ),
-  };
-}
-
-/** CT acepta → PIN temporal exclusivo tienda/fecha/turno. */
-export async function aceptarSolicitudCt(supabase, solicitudId, opts = {}) {
-  if (!supabase || !solicitudId) return { ok: false, error: 'Solicitud inválida.' };
-  const { data: prev, error } = await supabase
-    .from('pos_cubre_solicitudes')
-    .select('*')
-    .eq('id', solicitudId)
-    .maybeSingle();
-  if (error) {
-    if (faltaTabla(error)) return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
-    return { ok: false, error: error.message };
-  }
-  if (!prev) return { ok: false, error: 'Solicitud no encontrada.' };
-  if (String(prev.estado) !== 'solicitada') {
-    return { ok: false, error: `La solicitud ya está en estado «${prev.estado}».` };
-  }
-
-  let pin = roundPin4();
+  // Insert + PIN temporal solo en servidor (no escribir pin_temporal con anon key).
   try {
-    const { pinUsuarioOcupadoEnSucursal } = await import('./usuariosAuth.js');
-    for (let i = 0; i < 10; i += 1) {
-      const choque = await pinUsuarioOcupadoEnSucursal(supabase, pin, prev.sucursal_id);
-      if (!choque.ocupado) break;
-      pin = roundPin4();
+    const { cubreSolicitudesActionServidor } = await import('./serverAuth.js');
+    const r = await cubreSolicitudesActionServidor('solicitar', {
+      payload: {
+        ...row,
+        ct_rh_id: ctRhId,
+      },
+    });
+    if (!r.ok) {
+      if (/tabla|does not exist|schema cache/i.test(String(r.error || ''))) {
+        return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
+      }
+      return { ok: false, error: r.error || 'No autorizado.' };
     }
-  } catch {
-    /* ignore */
+    return {
+      ok: true,
+      solicitud: r.solicitud,
+      canceladasPrevias,
+      mensaje: r.mensaje || (
+        (canceladasPrevias
+          ? `Se canceló la solicitud anterior. Nueva solicitud a ${ct.nombre}`
+          : `Solicitud enviada a ${ct.nombre}`)
+        + ` para ${etiquetaTienda(sucursal_id)} · ${fecha}. `
+        + 'El CT la ve en su celular (PIN móvil). Al aceptar se genera PIN temporal solo para esa tienda/fecha.'
+      ),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo solicitar CT.',
+    };
   }
-
-  const ahora = new Date().toISOString();
-  const ventana = ventanaPinParaFecha(prev.fecha, prev.turno_id, prev.turno_etiqueta);
-  const payloadFull = {
-    estado: 'aceptada',
-    pin_temporal: pin,
-    pin_valido_desde: ventana.pin_valido_desde,
-    pin_valido_hasta: ventana.pin_valido_hasta,
-    aceptada_at: ahora,
-    updated_at: ahora,
-  };
-  let { data, error: upErr } = await supabase
-    .from('pos_cubre_solicitudes')
-    .update(payloadFull)
-    .eq('id', solicitudId)
-    .select('*')
-    .single();
-  // Si faltan columnas de ventana, guardar al menos el PIN.
-  if (upErr && /pin_valido|column|schema cache/i.test(String(upErr.message || ''))) {
-    ({ data, error: upErr } = await supabase
-      .from('pos_cubre_solicitudes')
-      .update({
-        estado: 'aceptada',
-        pin_temporal: pin,
-        aceptada_at: ahora,
-        updated_at: ahora,
-      })
-      .eq('id', solicitudId)
-      .select('*')
-      .single());
-  }
-  if (upErr) return { ok: false, error: upErr.message };
-  // Garantizar PIN en la respuesta aunque el select no lo traiga.
-  if (data && !data.pin_temporal) data = { ...data, pin_temporal: pin, ...ventana };
-
-  await crearNotificacion(supabase, {
-    sucursal_id: prev.sucursal_id,
-    tipo: 'ct_aceptada',
-    ref_tabla: 'pos_cubre_solicitudes',
-    ref_id: data.id,
-    titulo: `CT aceptó · ${etiquetaTienda(prev.sucursal_id)}`,
-    mensaje: (
-      `${prev.ct_nombre} aceptó cubrir ${prev.fecha} en ${etiquetaTienda(prev.sucursal_id)}. `
-      + `PIN temporal: ${pin} (solo esa tienda/fecha; se cierra 60 min después del turno).`
-    ),
-  });
-
-  return {
-    ok: true,
-    solicitud: data,
-    pin,
-    mensaje: (
-      `Aceptado. PIN temporal ${pin} para ${etiquetaTienda(prev.sucursal_id)} · ${prev.fecha}. `
-      + 'Válido ese día/turno; se cierra 60 min después del fin del turno.'
-    ),
-  };
 }
 
-export async function rechazarSolicitudCt(supabase, solicitudId, opts = {}) {
-  if (!supabase || !solicitudId) return { ok: false, error: 'Solicitud inválida.' };
-  const { data: prev, error: prevErr } = await supabase
-    .from('pos_cubre_solicitudes')
-    .select('*')
-    .eq('id', solicitudId)
-    .maybeSingle();
-  if (prevErr) {
-    if (faltaTabla(prevErr)) return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
-    return { ok: false, error: prevErr.message };
+/** CT acepta → PIN temporal exclusivo tienda/fecha/turno (servidor). */
+export async function aceptarSolicitudCt(_supabase, solicitudId, _opts = {}) {
+  if (!solicitudId) return { ok: false, error: 'Solicitud inválida.' };
+  try {
+    const { cubreSolicitudesActionServidor } = await import('./serverAuth.js');
+    const r = await cubreSolicitudesActionServidor('aceptar', { solicitudId });
+    if (!r.ok) {
+      if (/tabla|does not exist|schema cache/i.test(String(r.error || ''))) {
+        return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
+      }
+      return { ok: false, error: r.error || 'No autorizado.' };
+    }
+    return {
+      ok: true,
+      solicitud: r.solicitud,
+      pin: r.pin,
+      mensaje: r.mensaje,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo aceptar.',
+    };
   }
-  if (!prev) return { ok: false, error: 'Solicitud no encontrada.' };
-  if (String(prev.estado) !== 'solicitada') {
-    return { ok: false, error: `La solicitud ya está en estado «${prev.estado}».` };
+}
+
+export async function rechazarSolicitudCt(_supabase, solicitudId, opts = {}) {
+  if (!solicitudId) return { ok: false, error: 'Solicitud inválida.' };
+  try {
+    const { cubreSolicitudesActionServidor } = await import('./serverAuth.js');
+    const r = await cubreSolicitudesActionServidor('rechazar', {
+      solicitudId,
+      motivo: opts.motivo || null,
+    });
+    if (!r.ok) {
+      if (/tabla|does not exist|schema cache/i.test(String(r.error || ''))) {
+        return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
+      }
+      return { ok: false, error: r.error || 'No autorizado.' };
+    }
+    return { ok: true, solicitud: r.solicitud };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo rechazar.',
+    };
   }
-
-  const ahora = new Date().toISOString();
-  const { data, error } = await supabase
-    .from('pos_cubre_solicitudes')
-    .update({
-      estado: 'rechazada',
-      rechazo_motivo: opts.motivo || null,
-      updated_at: ahora,
-    })
-    .eq('id', solicitudId)
-    .eq('estado', 'solicitada')
-    .select('*')
-    .single();
-  if (error) {
-    if (faltaTabla(error)) return { ok: false, error: AVISO_FALTA_CUBRE_SOLICITUDES, faltaTabla: true };
-    return { ok: false, error: error.message };
-  }
-
-  await crearNotificacion(supabase, {
-    sucursal_id: prev.sucursal_id,
-    tipo: 'ct_rechazada',
-    ref_tabla: 'pos_cubre_solicitudes',
-    ref_id: data.id,
-    titulo: `CT rechazó · ${etiquetaTienda(prev.sucursal_id)}`,
-    mensaje: (
-      `${prev.ct_nombre} NO aceptó cubrir ${prev.fecha}`
-      + (prev.empleado_planta_nombre ? ` (descanso de ${prev.empleado_planta_nombre})` : '')
-      + ` en ${etiquetaTienda(prev.sucursal_id)}. `
-      + 'Pide otro CT o cancela el descanso. Esta alerta permanece hasta que la atiendas.'
-    ),
-  });
-
-  return {
-    ok: true,
-    solicitud: data,
-    mensaje: 'Solicitud rechazada. Se alertó a la tienda para que pida otro CT.',
-  };
 }
 
 export async function cancelarSolicitudCt(supabase, solicitudId, opts = {}) {
