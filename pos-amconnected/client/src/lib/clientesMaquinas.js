@@ -528,7 +528,8 @@ export function esUsuarioSocio3B(user) {
 export function usuarioSesionDesdeSocio3B(cliente) {
   if (!cliente?.id) return null;
   return {
-    id: cliente.usuario_id || `socio-${cliente.id}`,
+    // Nunca usar usuario_id de la fila: la sesión socio no debe mapear a usuarios.
+    id: `socio-${cliente.id}`,
     nombre: cliente.nombre || 'Socio 3B',
     rol: 'Cliente',
     sucursal_id: 'MAIN',
