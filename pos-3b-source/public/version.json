@@ -1,0 +1,20 @@
+{
+  "version": "1.1.0",
+  "buildId": "c9d5a92",
+  "branch": "cursor/pos-3b-clone-white-label-5d3c",
+  "builtAt": "2026-12-08T05:16:04.855Z",
+  "title": "Gráficas con captura manual del auditor",
+  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
+  "changes": [
+    "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
+    "Pareto entre sucursales por faltante capturado",
+    "Por tienda: cada captura guardada como columna",
+    "Ya no se mezclan faltantes del conteo del sistema",
+    "chore(pos): agrega scripts reales del POS 3B",
+    "chore(pos): agrega carpeta electron del POS 3B",
+    "chore(pos): importa src completo del POS 3B en limpio",
+    "fix(pos): PIN demo estable + enlace /e/slug por empresa",
+    "fix(pos): bootstrap en SSR + timeout; deja de quedar en Cargando tiendas",
+    "fix(pos): splash como capa CSS; el login siempre está debajo"
+  ]
+}

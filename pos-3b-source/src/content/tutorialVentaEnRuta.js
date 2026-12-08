@@ -1,0 +1,300 @@
+/** Tutorial · Venta en Ruta (CEDIS → camión → POS → corte / RC / servicios). */
+
+const IMG = '/tutorial-venta-ruta';
+
+export const TUTORIAL_VENTA_EN_RUTA = {
+  id: 'venta-en-ruta',
+  titulo: 'Venta en Ruta: de la carga al corte',
+  resumen:
+    'Operación completa actualizada: camiones, carga, POS, créditos por tienda, consultas (eliminar ingresos), cobro de servicios, RC/Tesorería y corte. Con evaluación.',
+  interactivo: true,
+  audiencia: 'ruta',
+  secciones: [
+    {
+      id: 'mapa',
+      titulo: '1. El mapa en 20 segundos',
+      cuerpo: [
+        '**Venta en Ruta** mueve mercancía del **CEDIS** al **camión** y vende en tiendas o clientes externos.',
+        'Flujo mercancía: **Camiones → Carga → POS → Consultas / Créditos → Corte / RC (Pendientes)**.',
+        'Flujo servicios (aparte): **Cobro servicios → RC Servicios → Tesorería (Cheche)**.',
+        'Frase clave: **CEDIS guarda · camión lleva · POS vende · corte cierra · servicios van solos.**',
+      ],
+      imagen: `${IMG}/01-mapa-flujo.svg`,
+      imagenAlt: 'Mapa: CEDIS → camión → POS → consultas/créditos → corte; servicios → RC → Cheche',
+      notas: [
+        'Cada persona ve solo los botones de su privilegio. Administrador ve el hub completo.',
+        'Hay un tutorial aparte solo de cobro de servicios → Tesorería.',
+      ],
+    },
+    {
+      id: 'camiones',
+      titulo: '2. Camiones (quién lleva qué)',
+      cuerpo: [
+        'Abre **Camiones**: da de alta el vehículo y **asígnarlo al recolector / repartidor**.',
+        'Sin camión asignado, la carga y el POS no saben de quién es el inventario.',
+        'Un camión = una operación limpia. No mezcles repartidores en el mismo camión el mismo día sin cerrar la carga.',
+      ],
+      imagen: `${IMG}/02-camiones.svg`,
+      imagenAlt: 'Pantalla de alta de camión con asignación a recolector',
+    },
+    {
+      id: 'carga',
+      titulo: '3. Carga de camión (sale CEDIS)',
+      cuerpo: [
+        '**Carga de camión**: elige recolector/camión, captura productos y **aplica**.',
+        'Al aplicar: **baja stock CEDIS**, sube mercancía al camión y se **imprime un ticket** (`CI-…`).',
+        'Ese ticket queda en **Consultas → Ingresos** (Detalle / **Reimprimir** / **Eliminar** el ticket).',
+        'Si el camión ya no tiene Disp., el sistema **cierra la carga vacía** y abre una nueva.',
+        '¿Te equivocaste y aún no hay ventas? Consultas → **Cargas → Cancelar** (regresa a CEDIS).',
+      ],
+      imagen: `${IMG}/03-carga-camion.svg`,
+      imagenAlt: 'Aplicar carga: baja CEDIS, sube camión y genera ticket',
+      notas: [
+        'Eliminar un ingreso solo borra el ticket de aclaración; **no** revierte inventario. Para devolver mercancía usa Cancelar/Liquidar en Cargas.',
+      ],
+    },
+    {
+      id: 'precios',
+      titulo: '4. Precios de ruta',
+      cuerpo: [
+        '**Precios de ruta**: precio especial de venta en el camión (sin impuestos de piso).',
+        'Úsalo antes de vender si el producto necesita tarifa distinta a la de tienda.',
+        'El POS toma el precio de ruta cuando existe; si no, el precio del catálogo.',
+      ],
+      imagen: `${IMG}/04-precios-ruta.svg`,
+      imagenAlt: 'Comparación precio de tienda vs precio de ruta',
+    },
+    {
+      id: 'pos-sesion',
+      titulo: '5. POS: entrar con el vendedor',
+      cuerpo: [
+        'En **POS venta en ruta** elige el **vendedor / recolector** y captura su **PIN**.',
+        'La sesión amarra el carrito a esa persona (si cambias de vendedor, cambia el carrito).',
+        'En celular verás sobre todo el **selector de destino** y el **carrito** — así cabe mejor en pantalla chica.',
+      ],
+      imagen: `${IMG}/05-pos-sesion.svg`,
+      imagenAlt: 'Login del POS de ruta con vendedor y PIN',
+    },
+    {
+      id: 'pos-venta',
+      titulo: '6. POS: destino, catálogo y cobro',
+      cuerpo: [
+        '1. Elige **tienda / cliente** (destino).',
+        '2. Navega por **departamentos**, toca productos o **escanea**.',
+        '3. Revisa el **carrito** (cantidades) y cobra.',
+        'Pagos: **efectivo**, **crédito** o **mixto** (parte efectivo + parte crédito).',
+        'Efectivo va a **RC/VentaRuta** (tránsito del recolector). Crédito queda por cobrar **por tienda**.',
+        'La venta genera pedido en Compras para que la **tienda reciba** la mercancía.',
+      ],
+      imagen: `${IMG}/06-pos-venta.svg`,
+      imagenAlt: 'Layout del POS: destino, catálogo y carrito',
+      notas: [
+        'Sin destino no hay catálogo. Sin mercancía en camión: carga primero en CEDIS.',
+      ],
+    },
+    {
+      id: 'preinventario',
+      titulo: '7. Preinventario del camión',
+      cuerpo: [
+        '**Preinventario**: cuenta lo que hay en el camión **sin cambiar** el teórico del sistema.',
+        'Sirve para detectar faltantes/sobrantes antes del corte.',
+        'Puedes trabajar con **toda la mercancía del camión** (no hace falta elegir un folio a mano).',
+      ],
+      imagen: `${IMG}/07-preinventario.svg`,
+      imagenAlt: 'Tabla de preinventario con teórico, contado y diferencia',
+    },
+    {
+      id: 'creditos',
+      titulo: '8. Créditos por pagar (por tienda)',
+      cuerpo: [
+        'Incluye créditos de **venta en ruta** y de **Recolecciones** (Entrega Crédito / Por Cobrar).',
+        'Se agrupan **por tienda** (3B2, 3B10 El Mezquite…). Nunca mezcles varias sucursales en un solo pago.',
+        'Al abrir el módulo, la sync trae sola los Por Cobrar de Recolecciones (ya no hay botón Restaurar).',
+        'El cajero elige **una tienda**, puede pagar **parcial** y confirma con **PIN**.',
+        'Admin puede eliminar un crédito erróneo. No es un gasto de recepción.',
+      ],
+      imagen: `${IMG}/08-creditos.svg`,
+      imagenAlt: 'Créditos agrupados por tienda; una cuenta a la vez; PIN cajero',
+      notas: [
+        'Si falta un crédito de Recolecciones, pulsa Actualizar: la sync lo reabre o crea en su tienda.',
+      ],
+    },
+    {
+      id: 'consultas',
+      titulo: '9. Consultas (historial y aclaraciones)',
+      cuerpo: [
+        '**Ingresos**: cada aplicación de carga (`CI-…`) → Detalle / **Reimprimir** / **Eliminar** (solo el ticket).',
+        '**Ventas**: tickets de ruta del día.',
+        '**Cargas**: en_ruta / liquidada / cancelada · **Liquidar** o **Cancelar**.',
+        '**Créditos por tienda**: pendientes agrupados · **Créditos cobrados**: historial.',
+        'Ya no existe el botón masivo «Limpiar consultas»: borra línea por línea en Ingresos si hace falta.',
+      ],
+      imagen: `${IMG}/09-consultas.svg`,
+      imagenAlt: 'Consultas Ingresos con Detalle, Reimprimir y Eliminar por línea',
+    },
+    {
+      id: 'servicios-rc',
+      titulo: '10. Cobro servicios · RC · Tesorería',
+      cuerpo: [
+        '**Cobro servicios** (móvil): el recolector solicita CFE/otros; el cajero aprueba con **PIN**.',
+        'También se cobran servicios obligatorios en **Recolecciones** (quedan como Cobro Servicio en tránsito).',
+        '**RC/VentaRuta → RC Servicios**: liquida esos cobros a la cuenta **Servicios** (no a mercancía).',
+        'Luego **Tesorería (Cheche)** recibe el traspaso desde Servicios. Admin / gerente.',
+        'Mercancía (Francisco) y servicios **nunca** se mezclan en el mismo botón de Pendientes.',
+      ],
+      imagen: `${IMG}/13-servicios-rc.svg`,
+      imagenAlt: 'Cobro servicios → RC Servicios → cuenta Servicios → Tesorería Cheche',
+      notas: [
+        'Tutorial dedicado: menú Tutorial → «Cobro de servicios hasta Tesorería».',
+      ],
+    },
+    {
+      id: 'corte-liq',
+      titulo: '11. Corte de caja y RC mercancía',
+      cuerpo: [
+        '**Corte de caja** (ruta): admin cierra el turno del vendedor, revisa efectivo/crédito y **imprime**.',
+        'El corte puede mostrar **desglose por tienda**.',
+        '**RC/VentaRuta → Pendientes por liquidar**: solo mercancía / créditos de venta (Francisco).',
+        'Pestaña aparte: **RC Servicios** (fondos de CFE/servicios). Tesorería se opera desde **Contabilidad → Tesorería**.',
+        'Si queda Disp. al liquidar la carga, el resto **vuelve a CEDIS**.',
+      ],
+      imagen: `${IMG}/10-corte-liquidacion.svg`,
+      imagenAlt: 'Corte de caja y RC Pendientes (mercancía) separados de RC Servicios',
+    },
+    {
+      id: 'errores',
+      titulo: '12. Errores típicos (evítalos)',
+      cuerpo: [
+        '· Cargar sin elegir **recolector/camión**.',
+        '· Vender sin **destino** o con camión vacío.',
+        '· Poner todo el mixto como efectivo (separa efe + crédito).',
+        '· Cancelar una carga que **ya tiene ventas** (usa liquidar / devolver).',
+        '· Buscar CFE en Pendientes de mercancía → va a **RC Servicios**.',
+        '· Pagar créditos de **varias tiendas** a la vez (elige una sola).',
+        '· Confundir **Eliminar ingreso** con devolver stock (solo borra el ticket).',
+        '· Venta cobrada mal: usa **Cancelación / Devolución** (PIN admin), no Cancelar carga.',
+      ],
+      imagen: `${IMG}/11-errores.svg`,
+      imagenAlt: 'Checklist de errores típicos actualizado en Venta en Ruta',
+      notas: [
+        'Tutorial dedicado: menú Tutorial → «Cancelación / Devolución en Venta en Ruta».',
+      ],
+    },
+    {
+      id: 'quiz',
+      titulo: '13. Evaluación (te calificamos)',
+      cuerpo: [
+        'Responde las 8 preguntas. Al terminar verás **puntaje, porcentaje y calificación** (A–F).',
+        'Apruebas con **70% o más** (C o mejor). Si no, reintenta tras repasar.',
+      ],
+      imagen: `${IMG}/12-evaluacion.svg`,
+      imagenAlt: 'Ejemplo de calificación del tutorial (letra y porcentaje)',
+      quiz: [
+        {
+          id: 'q1',
+          pregunta: '¿Qué pasa al aplicar una carga al camión?',
+          opciones: [
+            'Solo imprime un ticket, el stock no cambia',
+            'Baja CEDIS, sube al camión y queda ticket/registro',
+            'Sube stock en la tienda destino al instante',
+            'Abre el corte de caja automáticamente',
+          ],
+          correcta: 1,
+          explicacion: 'La carga **descuenta CEDIS**, pone mercancía en el camión y deja **ticket + registro** para aclaraciones.',
+        },
+        {
+          id: 'q2',
+          pregunta: 'En Consultas → Ingresos, ¿qué hace Eliminar?',
+          opciones: [
+            'Devuelve toda la mercancía a CEDIS',
+            'Borra solo el ticket de aclaración (no revierte inventario)',
+            'Liquida el crédito de la tienda',
+            'Envía fondos a Tesorería',
+          ],
+          correcta: 1,
+          explicacion: '**Eliminar** quita el registro/ticket. Para devolver stock usa **Cancelar/Liquidar** en Cargas.',
+        },
+        {
+          id: 'q3',
+          pregunta: 'Antes de vender en el POS de ruta, ¿qué debes elegir primero?',
+          opciones: [
+            'El corte de caja',
+            'El departamento de MAIN',
+            'El destino (tienda / cliente)',
+            'Un pagaré',
+          ],
+          correcta: 2,
+          explicacion: 'Sin **destino** no se abre el catálogo del camión para esa venta.',
+        },
+        {
+          id: 'q4',
+          pregunta: 'Los créditos de Recolecciones (Por Cobrar)…',
+          opciones: [
+            'No se ven nunca en Venta en Ruta',
+            'Aparecen en Créditos por pagar, agrupados por tienda (sync al abrir)',
+            'Solo se pagan en Tesorería Cheche',
+            'Se mezclan todos en una sola cuenta MAIN',
+          ],
+          correcta: 1,
+          explicacion: 'La sync al abrir trae Por Cobrar a **Créditos por pagar**, **una tienda a la vez**.',
+        },
+        {
+          id: 'q5',
+          pregunta: 'Si la carga aún no tiene ventas y te equivocaste al cargar, ¿qué haces?',
+          opciones: [
+            'Borras productos a mano del CEDIS',
+            'Consultas → Cargas → Cancelar (regresa a CEDIS)',
+            'Haces un corte en cero',
+            'Usas Eliminar ingreso para devolver stock',
+          ],
+          correcta: 1,
+          explicacion: '**Cancelar** (sin ventas) devuelve la mercancía a CEDIS. Eliminar ingreso no mueve inventario.',
+        },
+        {
+          id: 'q6',
+          pregunta: '¿Dónde liquidas los cobros CFE / Cobro Servicio?',
+          opciones: [
+            'Pendientes por liquidar (mercancía)',
+            'RC/VentaRuta → RC Servicios (luego Tesorería Cheche)',
+            'Solo en Preinventario',
+            'En Camiones → Alta',
+          ],
+          correcta: 1,
+          explicacion: 'Servicios van a **RC Servicios → Servicios → Tesorería**. No a Pendientes de mercancía.',
+        },
+        {
+          id: 'q7',
+          pregunta: 'Una venta a crédito en ruta…',
+          opciones: [
+            'Se borra sola al día siguiente',
+            'Queda en Créditos por pagar (por tienda) para liquidar con PIN',
+            'Es un gasto de recepción de abarrotes',
+            'Va directo a Tesorería Cheche',
+          ],
+          correcta: 1,
+          explicacion: 'El crédito es **cuenta por cobrar por tienda**; el cajero lo liquida con **PIN**.',
+        },
+        {
+          id: 'q8',
+          pregunta: '¿Cuál es la frase correcta del flujo?',
+          opciones: [
+            'Tienda guarda · CEDIS vende · camión corta',
+            'CEDIS guarda · camión lleva · POS vende · corte cierra · servicios van solos',
+            'POS carga · CFE en Pendientes · nunca Cheche',
+            'Corte primero · luego carga · nunca POS',
+          ],
+          correcta: 1,
+          explicacion: '**CEDIS guarda · camión lleva · POS vende · corte cierra · servicios van solos.**',
+        },
+      ],
+    },
+    {
+      id: 'frase',
+      titulo: 'Frase para capacitar',
+      cuerpo: [
+        '**Camión → carga (ticket) → POS con destino → cobra bien → créditos por tienda → consultas (reimprimir/eliminar) → corte / RC mercancía. Servicios: cobro → RC Servicios → Cheche.**',
+        'Si fallaste la evaluación: repasa créditos por tienda, consultas y RC Servicios; luego **Reintentar**.',
+      ],
+    },
+  ],
+};
