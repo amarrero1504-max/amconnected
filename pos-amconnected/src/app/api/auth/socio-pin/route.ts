@@ -72,7 +72,8 @@ export async function POST(request: Request) {
         msg.includes("clientes_maquinas") ||
         msg.includes("schema cache") ||
         msg.includes("does not exist") ||
-        error.code === "42P01"
+        error.code === "42P01" ||
+        error.code === "PGRST205"
       ) {
         return Response.json({
           ok: true,
@@ -103,8 +104,24 @@ export async function POST(request: Request) {
         .eq("activo", true)
         .limit(400);
       if (e2) {
+        const msg2 = String(e2.message || "").toLowerCase();
         noteLoginFailure(key);
-        return Response.json({ ok: false, error: e2.message }, { status: 500 });
+        if (
+          msg2.includes("clientes_maquinas") ||
+          msg2.includes("schema cache") ||
+          msg2.includes("does not exist") ||
+          e2.code === "42P01" ||
+          e2.code === "PGRST205"
+        ) {
+          return Response.json({
+            ok: true,
+            match: false,
+            aviso:
+              "Falta la tabla clientes_maquinas. Ejecuta supabase/fix_clientes_maquinas.sql en Supabase.",
+          });
+        }
+        // No bloquear login de empleados/admin por un fallo de socios.
+        return Response.json({ ok: true, match: false, aviso: e2.message });
       }
       hit = (candidates || []).find((c) =>
         pinsMatch(String((c as { pin_acceso?: string }).pin_acceso || ""), pin),

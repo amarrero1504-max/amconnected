@@ -1003,8 +1003,17 @@ function App() {
       alert('La tienda actual no es válida. Vuelve a fijar la sucursal o revisa Configuración.');
       return;
     }
-    const p = pin.trim();
-    if (!p) return;
+    // Solo dígitos: evita espacios / letras de teclado o autocompletado.
+    const p = String(pin || '').replace(/\D/g, '');
+    if (!p) {
+      alert('Escribe tu PIN (solo números, 3 a 12 dígitos).');
+      return;
+    }
+    if (p.length < 3 || p.length > 12) {
+      alert('El PIN debe ser numérico (3 a 12 dígitos).');
+      setPin('');
+      return;
+    }
 
     // PIN temporal de cobertura CT (aceptada: solo esa tienda/fecha).
     try {
@@ -1071,7 +1080,14 @@ function App() {
     if (socioPin.aviso && !socioPin.data) {
       console.warn(socioPin.aviso);
     }
-    if (socioPin.error && !socioPin.data) {
+    // Tabla socios faltante u otro error de socio: no bloquear login de empleados/admin.
+    const socioErr = String(socioPin.error || '').toLowerCase();
+    const socioTablaFalta =
+      socioErr.includes('clientes_maquinas') ||
+      socioErr.includes('schema cache') ||
+      socioErr.includes('does not exist') ||
+      socioErr.includes('pgrst');
+    if (socioPin.error && !socioPin.data && !socioTablaFalta) {
       alert(socioPin.error);
       setPin('');
       return;

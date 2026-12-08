@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "f7de3cc",
+  "buildId": "merge-main-rls",
   "branch": "cursor/pos-amconnected-rls-lockdown-5d3c",
-  "builtAt": "2026-12-08T14:41:34.117Z",
+  "builtAt": "2026-12-08T14:44:00.000Z",
   "title": "Gráficas con captura manual del auditor",
   "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
@@ -11,10 +11,8 @@
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
     "Lock down sensitive Supabase tables behind RLS and a session proxy",
-    "Update client version.json after turno authz server build",
-    "Move after-hours turn grants off the anon key to a secure server API",
+    "Move after-hours turn grants off the anon key to a secure server API (#33)",
     "Move CT PIN accept to server and add clientes_maquinas SQL (#32)",
-    "Isolate Socio sessions and move socio CRUD to the server (#31)",
-    "Update sucursales tests for white-label MAIN/CEDIS defaults. (#30)"
+    "Isolate Socio sessions and move socio CRUD to the server (#31)"
   ]
 }
