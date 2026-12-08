@@ -5,7 +5,7 @@
  * o quitárselo a ella si se desmarca su usuario.
  */
 import { leerPrivilegios } from './posConfig.js';
-import { esAndresMarrero, normalizarRol, tienePrivilegiosCompletos } from './roles.js';
+import { esPrivilegioNombreLegacy, normalizarRol, tienePrivilegiosCompletos } from './roles.js';
 
 export const ACCION_CUADRE_AJUSTAR = 'cuadre_ajustar';
 
@@ -71,7 +71,7 @@ export function puedeAjustarCuadre(user, data = null) {
   const rol = normalizarRol(user.rol);
   const esPersona = user.id != null || user.nombre || user.es_admin_principal === true;
   if (esPersona) {
-    if (tienePrivilegiosCompletos(user) || esAndresMarrero(user)) return true;
+    if (tienePrivilegiosCompletos(user) || esPrivilegioNombreLegacy(user)) return true;
   } else if (rol === 'Administrador') {
     return true;
   }

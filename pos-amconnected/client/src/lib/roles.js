@@ -358,7 +358,7 @@ function listaModulosEfectiva(rol, userId = null) {
  * @deprecated Sin privilegios por nombre personal. Siempre false.
  * Conservado para no romper imports existentes.
  */
-export function esAndresMarrero(_user) {
+export function esPrivilegioNombreLegacy(_user) {
   return false;
 }
 
