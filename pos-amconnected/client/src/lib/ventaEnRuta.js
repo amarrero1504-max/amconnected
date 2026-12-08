@@ -911,44 +911,23 @@ export async function verificarPinVendedorSesionRuta(supabase, {
   //    (más fiable con RLS / duplicados de PIN entre sucursales).
   if (uid) {
     try {
-      const { data: u, error } = await supabase
-        .from('usuarios')
-        .select('id, nombre, rol, pin, sucursal_id, activo')
-        .eq('id', uid)
-        .maybeSingle();
-      if (!error && u && u.activo !== false && String(u.pin ?? '').trim() === p) {
+      const { resolverPinServidor } = await import('./serverAuth.js');
+      const r = await resolverPinServidor(p, sel?.sucursal_id || sucursal || 'MAIN', {
+        expectedUserId: uid,
+      });
+      if (r.user && r.user?.activo !== false && String(r.user.id) === uid) {
         return {
           ok: true,
           user: {
-            id: u.id,
-            nombre: u.nombre,
-            rol: u.rol,
-            sucursal_id: u.sucursal_id,
+            id: r.user.id,
+            nombre: r.user.nombre,
+            rol: r.user.rol,
+            sucursal_id: r.user.sucursal_id,
             fuente: sel.fuente || 'usuario',
-            usuario_id: u.id,
+            usuario_id: r.user.id,
             repartidor_id: rid,
           },
         };
-      }
-      // Respaldo: login por PIN+sucursal (misma lógica de caja) si el select por id falló
-      if (error || !u) {
-        const auth = await buscarUsuarioPorPinYSucursal(supabase, p, sucursal, {
-          aceptarPersonalCentral: true,
-        });
-        if (auth.user && String(auth.user.id) === uid) {
-          return {
-            ok: true,
-            user: {
-              id: auth.user.id,
-              nombre: auth.user.nombre,
-              rol: auth.user.rol,
-              sucursal_id: auth.user.sucursal_id,
-              fuente: sel.fuente || 'usuario',
-              usuario_id: auth.user.id,
-              repartidor_id: rid,
-            },
-          };
-        }
       }
     } catch (e) {
       /* sigue a Panel RT */
@@ -960,7 +939,7 @@ export async function verificarPinVendedorSesionRuta(supabase, {
     try {
       const { data: rt, error } = await supabase
         .from('repartidores')
-        .select('id, nombre, pin, activo')
+        .select('id, nombre, activo')
         .eq('id', rid)
         .maybeSingle();
       if (error) return { ok: false, error: error.message };
@@ -1035,7 +1014,7 @@ export async function verificarPinAdminCorteRuta(supabase, {
   try {
     const { data: u, error } = await supabase
       .from('usuarios')
-      .select('id, nombre, rol, pin, sucursal_id, activo')
+      .select('id, nombre, rol, sucursal_id, activo')
       .eq('id', idEsperado)
       .maybeSingle();
     if (!error && u && u.activo !== false && String(u.pin ?? '').trim() === p) {

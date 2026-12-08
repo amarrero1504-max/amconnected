@@ -94,12 +94,19 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    const { data, error } = await supabase.from('usuarios').select('*').order('sucursal_id').order('nombre');
+    const cols =
+      'id, nombre, rol, sucursal_id, activo, tipo_empleado, es_admin_principal, nomina_pagador, turno_id, turno_horario, dispositivo_id, dispositivo_id_2';
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select(cols)
+      .order('sucursal_id')
+      .order('nombre');
     if (error) {
       console.error(error);
       setRows([]);
       return;
     }
+    // Nunca traer/mostrar PIN en claro: el admin principal lo cambia vía API.
     setRows((data || []).filter((r) => r?.es_admin_principal !== true && !esFichaAmrAlias(r)));
   }, [supabase]);
 
@@ -225,12 +232,13 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
       sucursal_id,
       nomina_pagador: editForm.nomina_pagador || 'abarrotes',
     };
-    const { error } = await supabase.from('usuarios').update(payload).eq('id', editandoId);
-    if (error) {
-      if (String(error.message).includes('tipo_empleado')) {
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const up = await updateUsuarioServidor(editandoId, payload);
+    if (!up.ok) {
+      if (String(up.error || '').includes('tipo_empleado')) {
         return alert('Ejecuta supabase/fix_usuarios_tipo_empleado.sql en Supabase.');
       }
-      return alert(error.message);
+      return alert(up.error || 'No autorizado.');
     }
     if (actor?.id === editandoId) onUsuarioActualizado?.({ ...actor, ...payload });
     setEditandoId(null);
@@ -341,9 +349,12 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
           `Ese PIN es el de cubre turno de ${etiquetaTienda(payload.sucursal_id)}. Elige otro PIN para el empleado fijo.`,
         );
       }
-      const { data, error } = await supabase.from('usuarios').insert([payload]).select('*').single();
+      const { insertUsuarioServidor } = await import('../lib/serverAuth.js');
+      const created = await insertUsuarioServidor(payload);
+      const data = created.user;
+      const error = created.ok ? null : { message: created.error || 'No autorizado.', code: '' };
       if (error) {
-        if (error.code === '23505' || String(error.message).includes('duplicate')) {
+        if (String(error.message).includes('duplicate') || String(error.message).includes('23505')) {
           return alert(`Ya existe un usuario con PIN ${payload.pin} en ${payload.sucursal_id}.`);
         }
         if (String(error.message).includes('tipo_empleado')) {
@@ -407,7 +418,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
       const cupo = puedeAgregarEmpleadoTienda(rows, sucursal_id, { excluirId: id });
       if (!cupo.ok) return alert(cupo.error);
     }
-    const { error } = await supabase.from('usuarios').update({ tipo_empleado: tipo, sucursal_id }).eq('id', id);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const _up = await updateUsuarioServidor(id, { tipo_empleado: tipo, sucursal_id });
+    const error = _up.ok ? null : { message: _up.error };
     if (error) {
       if (String(error.message).includes('tipo_empleado')) {
         return alert('Ejecuta supabase/fix_usuarios_tipo_empleado.sql en Supabase.');
@@ -462,7 +475,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
 
   const actualizarPagadorNomina = async (id, pagador) => {
     if (!supabase || !esAdmin) return;
-    const { error } = await supabase.from('usuarios').update({ nomina_pagador: pagador }).eq('id', id);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const _up = await updateUsuarioServidor(id, { nomina_pagador: pagador });
+    const error = _up.ok ? null : { message: _up.error };
     if (error) {
       if (String(error.message).includes('nomina_pagador')) {
         return alert('Ejecuta supabase/fix_nomina_dias_pagador.sql en Supabase.');
@@ -478,7 +493,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
       return alert('El administrador principal no se puede modificar.');
     }
     const rolNorm = normalizarRol(rol);
-    const { error } = await supabase.from('usuarios').update({ rol: rolNorm }).eq('id', id);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const _up = await updateUsuarioServidor(id, { rol: rolNorm });
+    const error = _up.ok ? null : { message: _up.error };
     if (error) return alert(error.message);
     if (actor?.id === id) onUsuarioActualizado?.({ ...actor, rol: rolNorm });
     load();
@@ -486,10 +503,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
 
   const actualizarTurno = async (id, turnoId) => {
     if (!supabase || !esAdmin) return;
-    const { error } = await supabase
-      .from('usuarios')
-      .update({ turno_id: turnoId || null })
-      .eq('id', id);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const _up = await updateUsuarioServidor(id, { turno_id: turnoId || null });
+    const error = _up.ok ? null : { message: _up.error };
     if (error) {
       if (String(error.message).includes('turno_id')) {
         return alert('Ejecuta supabase/fix_turnos.sql en Supabase.');
@@ -621,8 +637,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
     if (rows.some((r) => String(r.id) === String(id) && r.es_admin_principal === true)) {
       return alert('El administrador principal no se puede eliminar.');
     }
-    const { error } = await supabase.from('usuarios').delete().eq('id', id);
-    if (error) return alert(error.message);
+    const { deleteUsuarioServidor } = await import('../lib/serverAuth.js');
+    const del = await deleteUsuarioServidor(id);
+    if (!del.ok) return alert(del.error || 'No autorizado.');
     load();
   };
 
@@ -637,7 +654,9 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
         `Ese PIN es el de cubre turno de ${etiquetaTienda(row.sucursal_id)}. Elige otro PIN para el empleado fijo.`,
       );
     }
-    const { error } = await supabase.from('usuarios').update({ pin: nuevo }).eq('id', row.id);
+    const { updateUsuarioServidor } = await import('../lib/serverAuth.js');
+    const _up = await updateUsuarioServidor(row.id, { pin: nuevo });
+    const error = _up.ok ? null : { message: _up.error, code: String(_up.error || '').includes('duplicate') ? '23505' : '' };
     if (error) {
       if (error.code === '23505') {
         return alert(`Ese PIN ya está en uso en ${etiquetaTienda(row.sucursal_id)}.`);
@@ -775,9 +794,7 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
             <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} onClick={() => { setPinEnEdicion(null); setNuevoPinDraft(''); }}>Cancelar</button>
           </div>
         ) : (
-          <span style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: pinsVisibles.has(r.id) ? '0.05em' : '0.15em' }}>
-            {pinsVisibles.has(r.id) ? String(r.pin ?? '—') : '••••••'}
-          </span>
+          <span style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.15em' }}>••••••</span>
         )}
       </td>
       <td>
@@ -785,7 +802,6 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
           {pinEnEdicion !== r.id && (
             <>
               <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} onClick={() => abrirEdicion(r)}>Editar</button>
-              <button type="button" className="btn btn-gold" style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} onClick={() => togglePinVisible(r.id)}>{pinsVisibles.has(r.id) ? 'Ocultar' : 'Ver PIN'}</button>
               <button type="button" className="btn btn-primary" style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} onClick={() => { setPinEnEdicion(r.id); setNuevoPinDraft(''); }}>Cambiar PIN</button>
               {esAdmin && (r.dispositivo_id || r.dispositivo_id_2) && rolExigeDispositivoUnico(r.rol) && (
                 <button type="button" className="btn btn-gold" style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} onClick={() => liberarEquipo(r)}>

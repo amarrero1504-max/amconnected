@@ -169,6 +169,8 @@ export function minimalUser(user: Record<string, unknown>) {
     rol: user.rol,
     sucursal_id: user.sucursal_id,
     activo: user.activo,
+    es_admin_principal: user.es_admin_principal === true,
+    tipo_empleado: user.tipo_empleado,
   };
 }
 
