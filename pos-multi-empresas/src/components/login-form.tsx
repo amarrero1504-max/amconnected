@@ -105,7 +105,7 @@ export function LoginForm({
           const msg = data?.error ?? "No se pudo entrar.";
           setError(
             msg === "PIN incorrecto para esta tienda."
-              ? "PIN incorrecto para esta tienda. Si eres el admin, usa «Resetear PIN (admin)» para dejarlo en 3622."
+              ? "PIN incorrecto para esta tienda. Si eres el admin, usa «Resetear PIN (admin)» para generar uno nuevo."
               : msg,
           );
           setPin("");
@@ -131,8 +131,6 @@ export function LoginForm({
           body: JSON.stringify({
             empresa: seleccionada?.empresaSlug ?? "",
             setupSecret,
-            // Admin principal de la empresa → PIN 3622.
-            pin: "3622",
           }),
         });
         const data = (await res.json().catch(() => null)) as {
