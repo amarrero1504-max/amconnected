@@ -68,7 +68,7 @@ export default function PantallaLogin({
         }
         if (data?.sameKeyByMistake) {
           setAvisoSupabase(
-            'SUPABASE_SERVICE_ROLE_KEY y SUPABASE_ANON_KEY son iguales. La service_role debe ser la otra clave del panel de Supabase.',
+            'SUPABASE_SERVICE_ROLE_KEY y SUPABASE_ANON_KEY son iguales. La service_role debe ser la otra clave del panel de Supabase (Settings → API).',
           );
           return;
         }
@@ -85,13 +85,20 @@ export default function PantallaLogin({
           );
           return;
         }
+        if (!data?.hasUrl || !data?.hasServiceRole) {
+          const faltan = [
+            !data?.hasUrl ? 'SUPABASE_URL' : null,
+            !data?.hasServiceRole ? 'SUPABASE_SERVICE_ROLE_KEY' : null,
+            !data?.hasAnon ? 'SUPABASE_ANON_KEY' : null,
+          ].filter(Boolean);
+          setAvisoSupabase(
+            `Faltan secretos de la app: ${faltan.join(', ')}. En Cursor → Secrets pégalos desde Supabase → Settings → API (mismo proyecto).`,
+          );
+          return;
+        }
         const err = data?.probe?.error || '';
         if (/invalid api key|jwt|service_role|SUPABASE_|proyecto/i.test(err)) {
           setAvisoSupabase(err);
-          return;
-        }
-        if (!data?.hasServiceRole || !data?.hasUrl) {
-          setAvisoSupabase('Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en los secretos de la app.');
         }
       } catch {
         if (!cancel) setAvisoSupabase('');
@@ -238,7 +245,8 @@ export default function PantallaLogin({
 
         {!supabaseConfigured && (
           <p className="login-error">
-            Falta configuración de Supabase. Configura <code>.env</code> o <code>public/pos3b-config.js</code>.
+            Falta la anon key pública. Revisa los secretos <code>SUPABASE_URL</code> y{' '}
+            <code>SUPABASE_ANON_KEY</code> de la app (mismo proyecto que service_role).
           </p>
         )}
 

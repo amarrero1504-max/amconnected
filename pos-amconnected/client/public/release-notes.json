@@ -5,6 +5,7 @@
     "Prioridad: public-config del servidor sobre VITE_* del build",
     "Detecta SERVICE_ROLE_KEY = anon o JWT de otro proyecto (ref mismatch)",
     "Banner en login con el diagnóstico de /api/salud-supabase",
+    "Rewrite /app → index.html (evita 404 del SPA)",
     "cleanSecret ya no destroza JWTs"
   ]
 }
