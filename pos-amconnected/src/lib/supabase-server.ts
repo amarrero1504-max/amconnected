@@ -1,17 +1,25 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+function cleanSecret(value: string | undefined | null): string {
+  // Quita comillas/espacios/saltos que a veces se pegan al guardar el secreto.
+  return String(value || "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/\s+/g, "");
+}
+
 function creds() {
-  const url =
+  const url = (
     process.env.SUPABASE_URL?.trim() ||
     process.env.VITE_SUPABASE_URL?.trim() ||
-    "";
+    ""
+  ).replace(/\/+$/, "");
   // Privileged host access must use the service role so RLS deny-anon holds.
-  const service = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
-  const anonFallback =
-    process.env.SUPABASE_ANON_KEY?.trim() ||
-    process.env.VITE_SUPABASE_ANON_KEY?.trim() ||
-    "";
+  const service = cleanSecret(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const anonFallback = cleanSecret(
+    process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY,
+  );
   const key = service || anonFallback;
   return { url, key, service, anonFallback };
 }

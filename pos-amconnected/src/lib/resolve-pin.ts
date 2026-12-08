@@ -10,6 +10,12 @@ function dbAccessError(error: { code?: string; message?: string } | null | undef
   if (!error) return null;
   const msg = String(error.message || "");
   const low = msg.toLowerCase();
+  if (low.includes("invalid api key") || low.includes("invalid jwt")) {
+    return (
+      "La clave de Supabase del servidor no es válida. Revisa SUPABASE_URL y " +
+      "SUPABASE_SERVICE_ROLE_KEY (debe ser la service_role del mismo proyecto)."
+    );
+  }
   if (
     error.code === "42501" ||
     low.includes("permission denied") ||
