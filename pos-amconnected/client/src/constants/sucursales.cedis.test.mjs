@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import {
+  normalizarMapaStockCedisUnico,
+  stockAlmacenCentral,
+  asegurarMapaStock,
+} from '../lib/inventarioMultitienda.js';
+
+// Node no tiene localStorage; las extras de tienda lo usan.
+const mem = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  setItem: (k, v) => { mem.set(String(k), String(v)); },
+  removeItem: (k) => { mem.delete(k); },
+};
+
+const {
   ALMACEN_CENTRAL,
   CENTRAL_ADMIN,
+  SUCURSALES_BASE,
   esAlmacenCentral,
   esCentralAdmin,
   esSucursalNoVenta,
@@ -13,62 +28,64 @@ import {
   listarSucursales,
   listarSucursalesOperativas,
   agregarSucursalExtra,
+  quitarSucursalExtra,
   tokenFolioSucursal,
-} from './sucursales.js';
-import {
-  normalizarMapaStockCedisUnico,
-  stockAlmacenCentral,
-  asegurarMapaStock,
-} from '../lib/inventarioMultitienda.js';
+} = await import('./sucursales.js');
 
 assert.equal(CENTRAL_ADMIN, 'MAIN');
 assert.equal(ALMACEN_CENTRAL, 'CEDIS');
+assert.deepEqual(SUCURSALES_BASE, ['MAIN', 'CEDIS']);
 assert.equal(normalizarCodigoTienda('CEDIS'), 'CEDIS');
 assert.equal(normalizarCodigoTienda('MAIN'), 'MAIN');
 assert.equal(normalizarCodigoTienda('ALMACEN'), 'CEDIS');
-for (const alias of ['Fusión', 'FUSIÓN', 'Fusion', 'fusion', 'FUSION']) {
-  assert.equal(normalizarCodigoTienda(alias), 'FUSION');
-  assert.equal(mismaTienda(alias, 'FUSION'), true);
-}
-assert.equal(mismaTienda('Fusión', 'fusion'), true);
-assert.equal(mismaTienda('FUSION', '3B5'), false);
-assert.ok(equivalentesCodigoTienda('Fusión').includes('FUSION'));
-assert.ok(equivalentesCodigoTienda('fusion').includes('FUSIÓN'));
+assert.equal(normalizarCodigoTienda('CENTRAL'), 'MAIN');
+assert.equal(mismaTienda('MAIN', 'main'), true);
+assert.equal(mismaTienda('CEDIS', 'ALMACEN'), true);
+assert.equal(mismaTienda('MAIN', 'CEDIS'), false);
+assert.ok(equivalentesCodigoTienda('ALMACEN').includes('CEDIS'));
 assert.equal(esCentralAdmin('MAIN'), true);
 assert.equal(esCentralAdmin('CEDIS'), false);
 assert.equal(esAlmacenCentral('CEDIS'), true);
 assert.equal(esAlmacenCentral('MAIN'), false);
 assert.equal(esSucursalNoVenta('MAIN'), true);
 assert.equal(esSucursalNoVenta('CEDIS'), true);
-assert.equal(esSucursalNoVenta('3B5'), false);
+assert.equal(esSucursalNoVenta('TIENDA1'), false);
 assert.equal(etiquetaTienda('MAIN'), 'Central de administración (MAIN)');
 assert.equal(etiquetaTienda('CEDIS'), 'CEDIS · centro de distribución');
 assert.ok(listarSucursales().includes('CEDIS'));
 assert.ok(listarSucursales().includes('MAIN'));
-assert.ok(listarSucursales().includes('3B3'));
-assert.ok(listarSucursalesOperativas().includes('3B3'));
+assert.ok(!listarSucursales().includes('3B3'));
+assert.ok(!listarSucursales().includes('FUSION'));
 assert.ok(!listarSucursalesOperativas().includes('MAIN'));
 assert.ok(!listarSucursalesOperativas().includes('CEDIS'));
 assert.equal(codigoTiendaValido('CEDIS'), true);
-assert.equal(codigoTiendaValido('3B3'), true);
-assert.equal(normalizarCodigoTienda('3b3'), '3B3');
-assert.equal(etiquetaTienda('3b3'), '3B3 Petróleos');
-assert.equal(etiquetaTienda('3B3'), '3B3 Petróleos');
+assert.equal(codigoTiendaValido('MAIN'), true);
+assert.equal(codigoTiendaValido('3B3'), false);
 
 const dup = agregarSucursalExtra('CEDIS');
 assert.equal(dup.ok, false);
 
-// Migración lazy MAIN.cedis → CEDIS.cedis
+const alta = agregarSucursalExtra('TIENDA1');
+assert.equal(alta.ok, true);
+assert.ok(listarSucursales().includes('TIENDA1'));
+assert.ok(listarSucursalesOperativas().includes('TIENDA1'));
+assert.equal(codigoTiendaValido('TIENDA1'), true);
+assert.equal(etiquetaTienda('TIENDA1'), 'TIENDA1');
+const baja = quitarSucursalExtra('TIENDA1');
+assert.equal(baja.ok, true);
+assert.ok(!listarSucursales().includes('TIENDA1'));
+
+// Migración lazy MAIN.cedis → CEDIS.cedis (códigos de cliente en stock JSON).
 {
   const map = normalizarMapaStockCedisUnico({
     MAIN: { cedis: 40, piso: 2 },
-    '3B5': { cedis: 5, piso: 10 },
+    TIENDA1: { cedis: 5, piso: 10 },
   });
   assert.equal(map.CEDIS.cedis, 45);
   assert.equal(map.MAIN.cedis, 0);
   assert.equal(map.MAIN.piso, 2);
-  assert.equal(map['3B5'].cedis, 0);
-  assert.equal(map['3B5'].piso, 10);
+  assert.equal(map.TIENDA1.cedis, 0);
+  assert.equal(map.TIENDA1.piso, 10);
 }
 
 {
@@ -83,11 +100,9 @@ assert.equal(dup.ok, false);
   assert.equal(map.MAIN.cedis, 0);
 }
 
-assert.equal(tokenFolioSucursal('3B5'), '5');
-assert.equal(tokenFolioSucursal('3B10'), '10');
-assert.equal(tokenFolioSucursal('3B2'), '2');
-assert.equal(tokenFolioSucursal('FUSION'), 'FUS');
+assert.equal(tokenFolioSucursal('TIENDA1'), 'TIENDA1');
 assert.equal(tokenFolioSucursal('CEDIS'), 'CED');
 assert.equal(tokenFolioSucursal('MAIN'), 'M');
+assert.equal(tokenFolioSucursal('3B5'), '3B5');
 
 console.log('sucursales.cedis.test.mjs ok');
