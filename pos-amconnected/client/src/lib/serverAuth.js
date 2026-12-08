@@ -139,7 +139,16 @@ export async function loginConPinServidor(pin, sucursalId) {
     sucursalId: String(sucursalId || 'MAIN'),
   });
   if (!res.ok || !data?.ok || !data.user) {
-    return { user: null, error: data?.error || 'PIN incorrecto.' };
+    const err = String(data?.error || '');
+    if (/invalid api key|invalid jwt|service_role|supabase/i.test(err)) {
+      return {
+        user: null,
+        error:
+          err ||
+          'La clave de Supabase del servidor no es válida. Revisa SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en los secretos de la app.',
+      };
+    }
+    return { user: null, error: err || 'PIN incorrecto.' };
   }
   return { user: data.user, error: null };
 }

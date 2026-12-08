@@ -22,6 +22,15 @@ function faltaTablaPresencia(error) {
   );
 }
 
+function esErrorCredencial(error) {
+  const msg = String(error?.message || '').toLowerCase();
+  return (
+    msg.includes('invalid api key') ||
+    msg.includes('invalid jwt') ||
+    (msg.includes('jwt') && msg.includes('invalid'))
+  );
+}
+
 export function presenciaEstaEnLinea(lastSeen, ahora = Date.now()) {
   if (!lastSeen) return false;
   const t = new Date(lastSeen).getTime();
@@ -34,7 +43,10 @@ export async function cargarPresenciaSucursales(supabase) {
   if (!supabase) return { ok: false, map: {}, error: 'Sin conexión.' };
   const { data, error } = await supabase.from('pos_presencia_sucursal').select('sucursal_id,last_seen,usuario_nombre');
   if (error) {
-    if (faltaTablaPresencia(error)) return { ok: false, map: {}, sinTabla: true, aviso: AVISO_SIN_TABLA_PRESENCIA };
+    // Credencial mala o tabla opcional: no tumbar el login ni mostrar aviso rojo.
+    if (esErrorCredencial(error) || faltaTablaPresencia(error)) {
+      return { ok: false, map: {}, sinTabla: true, aviso: '' };
+    }
     return { ok: false, map: {}, error: error.message };
   }
   const ahora = Date.now();
@@ -77,7 +89,9 @@ export async function enviarHeartbeatPresencia(supabase, { sucursal, usuarioNomb
     { onConflict: 'sucursal_id' },
   );
   if (error) {
-    if (faltaTablaPresencia(error)) return { ok: false, sinTabla: true, aviso: AVISO_SIN_TABLA_PRESENCIA };
+    if (esErrorCredencial(error) || faltaTablaPresencia(error)) {
+      return { ok: false, sinTabla: true, aviso: '' };
+    }
     return { ok: false, error: error.message };
   }
   return { ok: true };
@@ -97,7 +111,7 @@ export async function marcarPresenciaFueraDeLinea(supabase, sucursal) {
     { onConflict: 'sucursal_id' },
   );
   if (error) {
-    if (faltaTablaPresencia(error)) return { ok: false, sinTabla: true };
+    if (esErrorCredencial(error) || faltaTablaPresencia(error)) return { ok: false, sinTabla: true };
     return { ok: false, error: error.message };
   }
   return { ok: true };

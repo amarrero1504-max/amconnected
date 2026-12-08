@@ -2,17 +2,38 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function cleanSecret(value: string | undefined | null): string {
+  return String(value || "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/\s+/g, "");
+}
+
 export async function GET() {
-  const url =
+  const url = (
     process.env.SUPABASE_URL?.trim() ||
     process.env.VITE_SUPABASE_URL?.trim() ||
-    "";
-  const anonKey =
-    process.env.SUPABASE_ANON_KEY?.trim() ||
-    process.env.VITE_SUPABASE_ANON_KEY?.trim() ||
-    "";
+    ""
+  ).replace(/\/+$/, "");
+  const anonKey = cleanSecret(
+    process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY,
+  );
   return Response.json(
-    { url, anonKey },
+    {
+      url,
+      anonKey,
+      configured: Boolean(url && anonKey),
+      // Pistas sin filtrar secretos (para diagnosticar Invalid API key).
+      urlHost: (() => {
+        try {
+          return url ? new URL(url).host : "";
+        } catch {
+          return "";
+        }
+      })(),
+      anonKeyLen: anonKey.length,
+      anonLooksJwt: anonKey.startsWith("eyJ"),
+    },
     { headers: { "cache-control": "private, max-age=60" } },
   );
 }

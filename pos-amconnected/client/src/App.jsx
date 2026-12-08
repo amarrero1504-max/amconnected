@@ -995,10 +995,7 @@ function App() {
   }, [ofertaBiometria]);
 
   const manejarLogin = async () => {
-    if (!supabase) {
-      alert('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en el archivo .env y reinicia el servidor de desarrollo.');
-      return;
-    }
+    // El PIN se valida en /api/auth/* del host; no exigir el cliente Supabase del browser.
     if (!codigoTiendaValido(sucursal)) {
       alert('La tienda actual no es válida. Vuelve a fijar la sucursal o revisa Configuración.');
       return;

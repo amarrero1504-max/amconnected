@@ -9,6 +9,7 @@ import {
   minimalUser,
   noteLoginFailure,
 } from "@/lib/rate-limit";
+import { mensajeErrorSupabase } from "@/lib/supabase-errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,8 +81,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         ok: false,
-        error:
-          error instanceof Error ? error.message : "No se pudo iniciar sesión.",
+        error: mensajeErrorSupabase(error) || "No se pudo iniciar sesión.",
       },
       { status: 500 },
     );

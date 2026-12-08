@@ -1,10 +1,10 @@
 {
-  "title": "Login PIN desbloqueado + lockdown cortes/nómina",
-  "summary": "Las sondas de cubre/socio ya no queman el rate-limit. Entran PINs con pepper legacy. Cortes, gastos y nómina van por proxy.",
+  "title": "Diagnóstico de API key + login sin cliente",
+  "summary": "Si Supabase responde Invalid API key, el mensaje indica qué secreto revisar. La presencia opcional ya no tapa el login.",
   "changes": [
-    "Sondas cubre/socio no suman fallos de login (deja de bloquear la entrada)",
-    "Hashes de PIN aceptan pepper legacy y remigran al actual",
-    "Errores de RLS/service role visibles en vez de «PIN incorrecto»",
-    "Proxy + deny-anon para cortes, gastos evidencia, nómina y asistencias"
+    "Login PIN no exige el cliente Supabase del navegador",
+    "Mensaje claro cuando SERVICE_ROLE / ANON / URL están mal",
+    "Presencia: Invalid API key o tabla faltante no muestran aviso rojo",
+    "Endpoint /api/salud-supabase para diagnosticar secretos"
   ]
 }
