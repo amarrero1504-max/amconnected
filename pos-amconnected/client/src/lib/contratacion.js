@@ -2,6 +2,7 @@ import { listarSucursalesOperativas, etiquetaTienda, normalizarCodigoTienda, url
 import { esAdministradorPrincipal, nombreEsAdminPrincipal } from './adminPrincipal.js';
 import { crearNotificacion, TIPOS_NOTIF, marcarNotificacionAtendida } from './contabilidadNotificaciones.js';
 import { esPrivilegioNombreLegacy, normalizarRol } from './roles.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_CONTRATACION =
   'Falta la tabla de contratación. Ejecuta supabase/fix_contratacion.sql en Supabase.';
@@ -1298,8 +1299,7 @@ export async function redirigirSolicitudContratacion(supabase, row, user, adminD
 
 export async function listarAdminsParaRedirigir(supabase, userActual) {
   if (!supabase) return { data: [] };
-  const { data, error } = await supabase
-    .from('usuarios')
+  const { data, error } = await secureFrom('usuarios')
     .select('id, nombre, rol, activo, sucursal_id')
     .order('nombre', { ascending: true })
     .limit(80);

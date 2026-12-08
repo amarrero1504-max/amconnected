@@ -11,6 +11,7 @@ import { esCargoPendienteCxc, pagarCreditosRutaConPin, repartirMontoEntreCargos 
 import { esRolRepartidor } from './roles.js';
 import { resolverRepartidorId } from './rutaTransito.js';
 import { verificarPinVendedorSesionRuta } from './ventaEnRuta.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_APROBACIONES =
   'Falta la tabla de aprobaciones de cobro. En Supabase → SQL Editor ejecuta supabase/fix_ruta_cxc_aprobaciones.sql. No se registró ningún cobro.';
@@ -120,8 +121,7 @@ export async function idsPushDestinatariosVendedor(supabase, { aliases = [], nom
       }
     }
 
-    const { data } = await supabase
-      .from('usuarios')
+    const { data } = await secureFrom('usuarios')
       .select('id, nombre, rol, activo')
       .eq('activo', true)
       .limit(500);

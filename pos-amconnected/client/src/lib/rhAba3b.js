@@ -6,6 +6,7 @@ import { detectarConflictoAltaUsuario } from './usuariosDuplicados.js';
 import { armarExtrasDesdeForm } from './rhIneOcr.js';
 import { normalizarRol } from './roles.js';
 import { pinEsCubreTurnoDeSucursal } from './cubreTurnoSync.js';
+import { secureFrom } from './secureTable.js';
 
 export const AVISO_FALTA_RH_ABA3B =
   'Ejecuta en Supabase: supabase/fix_rh_aba3b.sql para el módulo RH ABA3B.';
@@ -246,7 +247,7 @@ async function listarUsuariosPosParaMatch(supabase) {
     'id, nombre, activo, sucursal_id, rol, tipo_empleado',
   ];
   for (const cols of intentos) {
-    const { data, error } = await supabase.from('usuarios').select(cols);
+    const { data, error } = await secureFrom('usuarios').select(cols);
     if (!error) return { ok: true, usuarios: data || [] };
     if (!String(error.message || '').includes('column')) {
       return { ok: false, error: error.message, usuarios: [] };
@@ -546,9 +547,9 @@ export function administradoresSinExpedienteRh(usuarios = [], expedientes = []) 
 /** Crea en RH el expediente de cada administrador activo que aún no lo tenga. */
 export async function sincronizarAdministradoresRh(supabase, { user } = {}) {
   if (!supabase) return { ok: true, creados: 0, errores: [] };
-  let usr = await supabase.from('usuarios').select('id, nombre, rol, sucursal_id, tipo_empleado, activo').eq('rol', 'Administrador');
+  let usr = await secureFrom('usuarios').select('id, nombre, rol, sucursal_id, tipo_empleado, activo').eq('rol', 'Administrador');
   if (usr.error && errorMencionaActivo(usr.error)) {
-    usr = await supabase.from('usuarios').select('id, nombre, rol, sucursal_id, tipo_empleado').eq('rol', 'Administrador');
+    usr = await secureFrom('usuarios').select('id, nombre, rol, sucursal_id, tipo_empleado').eq('rol', 'Administrador');
   }
   if (usr.error) return { ok: false, creados: 0, errores: [usr.error.message] };
   const exp = await supabase.from('rh_empleados').select('*').limit(2000);
@@ -655,13 +656,11 @@ export async function listarHistorialRh(supabase, empleadoId, limit = 100) {
  */
 export async function listarAdminsParaRecontratacion(supabase) {
   if (!supabase) return { ok: false, error: 'Sin conexión.', admins: [] };
-  let consulta = await supabase
-    .from('usuarios')
+  let consulta = await secureFrom('usuarios')
     .select('id, nombre, rol, activo, sucursal_id, es_admin_principal')
     .order('nombre', { ascending: true });
   if (consulta.error && String(consulta.error.message || '').toLowerCase().includes('es_admin_principal')) {
-    consulta = await supabase
-      .from('usuarios')
+    consulta = await secureFrom('usuarios')
       .select('id, nombre, rol, activo, sucursal_id')
       .order('nombre', { ascending: true });
   }

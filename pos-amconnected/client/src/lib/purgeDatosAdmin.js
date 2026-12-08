@@ -3,6 +3,7 @@ import { vaciarInventario } from './borrarInventario.js';
 import { limpiarTodosCarritosVenta } from './carritoVentaPersistencia.js';
 import { limpiarTodosCarritosPosRuta } from './carritoPosRutaPersistencia.js';
 import { borrarDatosVentaEnRuta } from './purgaVentaEnRuta.js';
+import { secureFrom } from './secureTable.js';
 
 export const TIPOS_PURGA = [
   { id: 'ventas', label: 'Ventas', desc: 'Tickets y totales en la nube.' },
@@ -160,7 +161,7 @@ async function borrarIeEgresos(supabase, { sucursales, desde, hasta }) {
 }
 
 async function borrarRecoleccionesRt(supabase, { sucursales, desde, hasta }) {
-  let q = supabase.from('transito_efectivo').delete();
+  let q = secureFrom('transito_efectivo').delete();
   // En RT a veces es sucursal_origen
   if (sucursales?.length) {
     if (sucursales.length === 1) q = q.eq('sucursal_origen', sucursales[0]);
@@ -170,7 +171,7 @@ async function borrarRecoleccionesRt(supabase, { sucursales, desde, hasta }) {
   const { error } = await q;
   if (error) {
     // Fallback: columna sucursal_id en algunos esquemas
-    let q2 = supabase.from('transito_efectivo').delete();
+    let q2 = secureFrom('transito_efectivo').delete();
     q2 = aplicarFiltroTienda(q2, sucursales);
     q2 = aplicarFiltroFecha(q2, desde, hasta);
     const r2 = await q2;
@@ -180,7 +181,7 @@ async function borrarRecoleccionesRt(supabase, { sucursales, desde, hasta }) {
 }
 
 async function borrarNotificaciones(supabase, { sucursales, desde, hasta }) {
-  let q = supabase.from('contabilidad_notificaciones').delete();
+  let q = secureFrom('contabilidad_notificaciones').delete();
   q = aplicarFiltroTienda(q, sucursales);
   q = aplicarFiltroFecha(q, desde, hasta);
   const { error } = await q;

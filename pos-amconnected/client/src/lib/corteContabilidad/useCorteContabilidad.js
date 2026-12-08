@@ -4,6 +4,7 @@ import { empleadosParaCorte } from '../empleadosVisibles.js';
 import { createSubmitLock } from '../submitLock.js';
 import { permisosCorteContabilidad, puedeEditarCorteCampo } from './permisos.js';
 import { gastoRequiereEmpleado } from './catalogoGastos.js';
+import { secureFrom } from '../secureTable.js';
 import {
   detalleRecoleccionParaIe,
   gastosIdsDesdeUltimaRecoleccion,
@@ -281,11 +282,10 @@ export function useCorteContabilidad({ supabase, sucursal, modulo, user, calcFn,
         'id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, activo',
         'id, nombre, rol, sucursal_id, tipo_empleado, activo',
         'id, nombre, rol, sucursal_id, activo',
-        '*',
       ];
       let lastErr = null;
       for (const cols of intentos) {
-        const res = await supabase.from('usuarios').select(cols).order('nombre');
+        const res = await secureFrom('usuarios').select(cols).order('nombre');
         if (!res.error) return res;
         lastErr = res.error;
       }

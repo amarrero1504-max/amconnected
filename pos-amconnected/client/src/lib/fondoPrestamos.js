@@ -1,6 +1,7 @@
 import { esPrivilegioNombreLegacy, normalizarRol } from './roles.js';
 import { esAbb, esFjbb, nombreCoincidePatrones } from './contabilidadConstants.js';
 import { crearNotificacion, marcarNotificacionAtendida, TIPOS_NOTIF } from './contabilidadNotificaciones.js';
+import { secureFrom } from './secureTable.js';
 import {
   MINIMO_VISTO_BUENO,
   calificarEvaluacionPrestamo,
@@ -100,7 +101,7 @@ export function resumenFondoPrestamos(movimientos) {
 
 async function idsUsuarios(supabase, patrones) {
   if (!supabase) return [];
-  const { data, error } = await supabase.from('usuarios').select('id,nombre,activo,es_admin_principal').limit(800);
+  const { data, error } = await secureFrom('usuarios').select('id,nombre,activo,es_admin_principal').limit(800);
   if (error || !data) return [];
   return data
     .filter((u) => u && u.es_admin_principal !== true && u.activo !== false && nombreCoincidePatrones(u.nombre, patrones))

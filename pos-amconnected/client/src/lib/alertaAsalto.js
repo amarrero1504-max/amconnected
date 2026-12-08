@@ -19,6 +19,7 @@ import { esEmpleadoIndirectoOMain } from './empleadosVisibles.js';
 import { normalizarRol } from './roles.js';
 import { detenerSirenaAsalto } from './sonidosPos.js';
 import { dispararPushRemoto, programarRefuerzoPushAsalto, pushAsaltoSinReintento } from './webPush.js';
+import { secureFrom } from './secureTable.js';
 
 /** Mínimo de teclas simultáneas (3 = fiable en teclados con ghosting). */
 export const TECLAS_MIN_ASALTO = 3;
@@ -80,8 +81,7 @@ export function usuarioRecibeAlertaAsalto(user) {
  */
 export async function listarDestinatariosAlertaAsalto(supabase) {
   if (!supabase) return { data: [], error: 'Sin conexión.' };
-  const { data, error } = await supabase
-    .from('usuarios')
+  const { data, error } = await secureFrom('usuarios')
     .select('id, nombre, rol, sucursal_id, tipo_empleado, activo')
     .eq('activo', true)
     .order('nombre', { ascending: true })

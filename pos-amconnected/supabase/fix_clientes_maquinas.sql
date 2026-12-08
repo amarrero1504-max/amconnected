@@ -51,8 +51,25 @@ create table if not exists public.clientes_maquinas_moneda (
 create index if not exists clientes_maquinas_moneda_cliente_idx
   on public.clientes_maquinas_moneda (cliente_id);
 
--- Opcional: si usas RLS, permite lectura/escritura solo vía service role del host.
--- alter table public.clientes_maquinas enable row level security;
--- alter table public.clientes_maquinas_moneda enable row level security;
+-- Acceso solo vía service role del host (ver también fix_rls_lockdown_sensitive.sql).
+alter table public.clientes_maquinas enable row level security;
+alter table public.clientes_maquinas_moneda enable row level security;
+
+drop policy if exists deny_anon_clientes_maquinas on public.clientes_maquinas;
+drop policy if exists deny_authenticated_clientes_maquinas on public.clientes_maquinas;
+drop policy if exists deny_anon_clientes_maquinas_moneda on public.clientes_maquinas_moneda;
+drop policy if exists deny_authenticated_clientes_maquinas_moneda on public.clientes_maquinas_moneda;
+
+create policy deny_anon_clientes_maquinas on public.clientes_maquinas
+  for all to anon using (false) with check (false);
+create policy deny_authenticated_clientes_maquinas on public.clientes_maquinas
+  for all to authenticated using (false) with check (false);
+create policy deny_anon_clientes_maquinas_moneda on public.clientes_maquinas_moneda
+  for all to anon using (false) with check (false);
+create policy deny_authenticated_clientes_maquinas_moneda on public.clientes_maquinas_moneda
+  for all to authenticated using (false) with check (false);
+
+revoke all on table public.clientes_maquinas from anon, authenticated;
+revoke all on table public.clientes_maquinas_moneda from anon, authenticated;
 
 notify pgrst, 'reload schema';

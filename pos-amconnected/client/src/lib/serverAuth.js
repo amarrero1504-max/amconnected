@@ -17,12 +17,34 @@ async function postJson(url, body) {
 /** Login Socio 3B por PIN (servidor; rate-limit; no descarga PINs). */
 export async function loginSocioPinServidor(pin) {
   const { res, data } = await postJson('/api/auth/socio-pin', {
-    pin: String(pin || '').trim(),
+    pin: String(pin || '').replace(/\D/g, ''),
   });
   if (res.status === 429) {
     return { ok: false, match: false, error: data?.error || 'Demasiados intentos.', user: null, cliente: null };
   }
+  // Tabla socios faltante / sin match: no bloquear login de empleados.
+  if (data?.aviso && !data?.match) {
+    return {
+      ok: true,
+      match: false,
+      aviso: data.aviso,
+      error: null,
+      user: null,
+      cliente: null,
+    };
+  }
   if (!res.ok || !data?.ok) {
+    const err = String(data?.error || '');
+    if (/clientes_maquinas|schema cache|does not exist|PGRST205/i.test(err)) {
+      return {
+        ok: true,
+        match: false,
+        aviso: err || 'Falta la tabla clientes_maquinas.',
+        error: null,
+        user: null,
+        cliente: null,
+      };
+    }
     return { ok: false, match: false, error: data?.error || 'Error de servidor.', user: null, cliente: null };
   }
   return {
@@ -115,7 +137,7 @@ export async function guardarPinAccesoSocioServidor(clienteId, pin) {
 /** Login: valida PIN en servidor y crea cookie httpOnly. */
 export async function loginConPinServidor(pin, sucursalId) {
   const { res, data } = await postJson('/api/auth/login', {
-    pin: String(pin || '').trim(),
+    pin: String(pin || '').replace(/\D/g, ''),
     sucursalId: String(sucursalId || 'MAIN'),
   });
   if (!res.ok || !data?.ok || !data.user) {

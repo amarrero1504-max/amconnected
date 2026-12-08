@@ -3,6 +3,7 @@ import { montosPagoVentaRuta } from './corteRuta.js';
 import { familiaFoliosPago } from './foliosPago.js';
 import { folioVisibleCompra } from './foliosInventario.js';
 import { normalizarCodigoTienda } from '../constants/sucursales.js';
+import { secureFrom } from './secureTable.js';
 
 const n = (v) => Number(v) || 0;
 const dinero = (v) => Math.round(n(v) * 100) / 100;
@@ -161,7 +162,7 @@ export async function cargarConsolidacionRuta(db, { desde, hasta }) {
     paginas(() => db.from('movimientos_inventario').select('id,tipo,producto_id,producto_nombre,cantidad,sucursal_id,meta').eq('tipo', 'entrada').gte('created_at', inicioDia(desde).toISOString()).order('id')),
     paginas(() => db.from('cortes_contabilidad_gastos').select('id,sucursal_id,categoria,comentario,monto').eq('modulo', 'abarrotes').gte('created_at', inicioDia(desde).toISOString()).order('id')),
     porIds(db, 'ruta_cxc_movimientos', 'venta_id', ventas.map((v) => v.id)),
-    paginas(() => db.from('transito_efectivo').select('id,num_traspaso,monto,estatus,tipo_movimiento,foto_url,descripcion_gasto').in('tipo_movimiento', ['Venta Ruta', 'Cobro Crédito']).gte('fecha_hora', inicioDia(desde).toISOString()).order('id')),
+    paginas(() => secureFrom('transito_efectivo').select('id,num_traspaso,monto,estatus,tipo_movimiento,foto_url,descripcion_gasto').in('tipo_movimiento', ['Venta Ruta', 'Cobro Crédito']).gte('fecha_hora', inicioDia(desde).toISOString()).order('id')),
     porIds(db, 'ruta_cortes_caja', 'carga_id', cargaIds),
     porIds(db, 'ruta_carga_lineas', 'carga_id', cargaIds),
   ]);

@@ -7,6 +7,7 @@
 import { normalizarCodigoTienda, etiquetaTienda } from '../constants/sucursales.js';
 import { buscarUsuarioPorPinYSucursal } from './usuariosAuth.js';
 import { normalizarRol, rolSistemaEfectivo, sesionConPrivilegiosAdmin } from './roles.js';
+import { secureFrom } from './secureTable.js';
 
 /** Prefijo carga_id / notas para créditos nacidos en Recolecciones. */
 export const PREFIJO_CXC_RECOLECCION = 'rec:';
@@ -124,8 +125,7 @@ export function esCargoDesdeRecoleccion(cargo) {
 /** ¿El tránsito sigue siendo crédito por cobrar en Recolecciones? */
 async function transitoSiguePorCobrar(supabase, transitoId) {
   if (!supabase || !transitoId) return false;
-  const { data, error } = await supabase
-    .from('transito_efectivo')
+  const { data, error } = await secureFrom('transito_efectivo')
     .select('id, estatus, tipo_movimiento')
     .eq('id', transitoId)
     .maybeSingle();
@@ -296,8 +296,7 @@ export async function repararTiendaCargosCxcRecoleccion(supabase, { limit = 800 
     const tid = transitoIdDesdeCargoRecoleccion(cargo);
     if (!tid) continue;
 
-    const { data: tr, error: eTr } = await supabase
-      .from('transito_efectivo')
+    const { data: tr, error: eTr } = await secureFrom('transito_efectivo')
       .select('id, sucursal_origen')
       .eq('id', tid)
       .maybeSingle();
@@ -341,8 +340,7 @@ async function cargarMapaCargosRecoleccionCxc(supabase) {
  */
 export async function restaurarCreditosRecoleccionACxc(supabase, { limit = 1500, skipReparar = false } = {}) {
   if (!supabase) return { ok: false, error: 'Sin conexión.', creados: 0, reabiertos: 0, omitidos: 0 };
-  const { data, error } = await leerPaginas(() => supabase
-    .from('transito_efectivo')
+  const { data, error } = await leerPaginas(() => secureFrom('transito_efectivo')
     .select('id, num_traspaso, monto, cajero_nombre, fecha_hora, sucursal_origen, repartidor_id, estatus, tipo_movimiento')
     .eq('estatus', 'Por Cobrar')
     .eq('tipo_movimiento', 'Entrega Crédito')
@@ -420,8 +418,7 @@ export async function restaurarCreditosRecoleccionACxc(supabase, { limit = 1500,
         if (!tid) continue;
         const sigue = await transitoSiguePorCobrar(supabase, tid);
         if (!sigue) continue;
-        const { data: tr } = await supabase
-          .from('transito_efectivo')
+        const { data: tr } = await secureFrom('transito_efectivo')
           .select('id, num_traspaso, monto, cajero_nombre, sucursal_origen, estatus, tipo_movimiento')
           .eq('id', tid)
           .maybeSingle();

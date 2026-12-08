@@ -14,4 +14,7 @@ create table if not exists public.pos_autorizacion_turno_fh (
 create index if not exists pos_autorizacion_turno_fh_expira_idx
   on public.pos_autorizacion_turno_fh (expira_en);
 
+-- Solo el host (service role) escribe/lee; la anon key queda bloqueada.
+alter table public.pos_autorizacion_turno_fh enable row level security;
+
 notify pgrst, 'reload schema';

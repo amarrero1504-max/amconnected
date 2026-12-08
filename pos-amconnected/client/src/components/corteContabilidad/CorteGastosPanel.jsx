@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { secureFrom } from '../../lib/secureTable.js';
 import {
   listarCatalogoGastos,
   gastoRequiereEmpleado,
@@ -108,11 +109,10 @@ export default function CorteGastosPanel({
       'id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, activo',
       'id, nombre, rol, sucursal_id, tipo_empleado, activo',
       'id, nombre, rol, sucursal_id, activo',
-      '*',
     ];
     let lastErr = null;
     for (const cols of intentos) {
-      const res = await supabase.from('usuarios').select(cols).order('nombre');
+      const res = await secureFrom('usuarios').select(cols).order('nombre');
       if (!res.error) {
         setUsuariosRaw(res.data || []);
         setAvisoEmp('');

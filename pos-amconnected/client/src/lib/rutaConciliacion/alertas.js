@@ -2,6 +2,7 @@ import { ESTADOS_ACTIVOS, TIPO_NOTIFICACION_CONCILIACION } from './config.js';
 import { ordenarAlertas } from './motor.js';
 import { planificarSincronizacion, validarCambioEstado } from './plan.js';
 import { crearNotificacion, emitirRefreshNotificaciones } from '../contabilidadNotificaciones.js';
+import { secureFrom } from '../secureTable.js';
 
 export const AVISO_FALTA_CONCILIACION =
   'Falta la tabla de alertas de conciliación. En Supabase → SQL Editor ejecuta supabase/fix_ruta_conciliacion.sql.';
@@ -136,7 +137,7 @@ export async function limpiarAvisosConciliacion(db, atendidaPor = null) {
   if (!db) return;
   const { criticas, ok } = await contarAlertasActivas(db);
   if (!ok || criticas > 0) return;
-  const { error } = await db.from('contabilidad_notificaciones').update({
+  const { error } = await secureFrom('contabilidad_notificaciones').update({
     estado: 'atendida', leida: true, atendida_por: atendidaPor, atendida_at: new Date().toISOString(),
   }).eq('tipo', TIPO_NOTIFICACION_CONCILIACION).eq('estado', 'pendiente');
   if (!error) emitirRefreshNotificaciones();

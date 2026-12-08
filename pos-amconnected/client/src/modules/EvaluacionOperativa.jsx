@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { etiquetaTienda, listarSucursalesOperativas, normalizarCodigoTienda } from '../constants/sucursales.js';
 import { normalizarRol, puedeGestionarUsuarios } from '../lib/roles.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   AVISO_FALTA_EVALUACION,
   DOC_EVALUACION,
@@ -57,8 +58,7 @@ export default function EvaluacionOperativa({ supabase, sucursal, user }) {
   const cargarEmpleados = useCallback(async () => {
     if (!supabase) return;
     const suc = normalizarCodigoTienda(draft.sucursal_id || sucursal);
-    let q = supabase
-      .from('usuarios')
+    let q = secureFrom('usuarios')
       .select('id, nombre, rol, sucursal_id, activo')
       .order('nombre');
     const { data, error } = await q;

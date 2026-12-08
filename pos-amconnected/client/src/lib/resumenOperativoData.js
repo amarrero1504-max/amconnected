@@ -7,6 +7,7 @@ import { etiquetaTienda, esAlmacenCentral, listarSucursalesOperativas } from '..
 import { rangoDesdePreset, PRESETS_FECHA_PRODUCTO } from './consultasInventario.js';
 import { COLORES_TIENDA, sumaVentas, sumaGastos, estiloPastel } from './estadisticasData.js';
 import { leerMetaVentasMes, claveMesActual } from './metaVentasMes.js';
+import { secureFrom } from './secureTable.js';
 
 export { PRESETS_FECHA_PRODUCTO, rangoDesdePreset, estiloPastel, COLORES_TIENDA };
 
@@ -244,8 +245,7 @@ export async function cargarResumenOperativo(supabase, { desde, hasta, sucursal,
   }
 
   try {
-    let q = supabase
-      .from('transito_efectivo')
+    let q = secureFrom('transito_efectivo')
       .select('monto,sucursal_origen,fecha_liquidacion,descripcion_gasto')
       .eq('tipo_movimiento', 'Gasto')
       .eq('estatus', 'Liquidado')

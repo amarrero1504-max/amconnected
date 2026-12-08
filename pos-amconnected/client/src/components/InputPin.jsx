@@ -62,8 +62,19 @@ export default function InputPin({
         onFocus={() => setUnlocked(true)}
         className={`${className}${!puedeVer && maskCss ? ' input-pin-masked' : ''}`}
         value={value}
-        onChange={onChange}
+        onChange={(e) => {
+          const raw = e?.target?.value ?? '';
+          const onlyDigits = String(raw).replace(/\D/g, '').slice(0, 12);
+          if (typeof onChange === 'function') {
+            onChange({
+              ...e,
+              target: { ...e.target, value: onlyDigits },
+            });
+          }
+        }}
         onKeyDown={onKeyDown}
+        pattern="[0-9]*"
+        maxLength={12}
         placeholder={placeholder}
         disabled={disabled}
         autoFocus={autoFocus}

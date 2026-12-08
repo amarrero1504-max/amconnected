@@ -11,6 +11,7 @@
  */
 
 import { etiquetaTienda, listarSucursalesOperativas, normalizarCodigoTienda, ALMACEN_CENTRAL } from '../constants/sucursales.js';
+import { secureFrom } from './secureTable.js';
 import {
   aplicarMovimientoInventario,
   aplicarSetStockAtomico,
@@ -725,8 +726,7 @@ export function puedeAdministrarVentaRuta(rol) {
  */
 export async function listarUsuariosRepartidores(supabase) {
   if (!supabase) return { data: [] };
-  const { data, error } = await supabase
-    .from('usuarios')
+  const { data, error } = await secureFrom('usuarios')
     .select('id, nombre, rol, sucursal_id, activo')
     .order('nombre')
     .limit(500);
@@ -749,8 +749,7 @@ export async function listarRecolectoresCargaRuta(supabase) {
     return { data: [], error: e?.message || String(e) };
   }
 
-  const { data: usuariosRaw, error: eUsu } = await supabase
-    .from('usuarios')
+  const { data: usuariosRaw, error: eUsu } = await secureFrom('usuarios')
     .select('id, nombre, rol, sucursal_id, activo')
     .order('nombre')
     .limit(500);
@@ -798,7 +797,7 @@ export async function listarUsuariosParaCargaRuta(supabase) {
 export async function listarVendedoresSesionRuta(supabase) {
   if (!supabase) return { data: [], aviso: null };
   const [usuariosRes, rtList] = await Promise.all([
-    supabase.from('usuarios').select('id, nombre, rol, sucursal_id, activo').order('nombre').limit(500),
+    secureFrom('usuarios').select('id, nombre, rol, sucursal_id, activo').order('nombre').limit(500),
     listarRepartidores(supabase).catch(() => []),
   ]);
   if (usuariosRes.error) return { data: [], error: usuariosRes.error.message };
@@ -863,8 +862,7 @@ export async function listarVendedoresSesionRuta(supabase) {
 /** Administradores / gerentes para autenticar el corte de caja de ruta. */
 export async function listarAdministradoresCorteRuta(supabase) {
   if (!supabase) return { data: [] };
-  const { data, error } = await supabase
-    .from('usuarios')
+  const { data, error } = await secureFrom('usuarios')
     .select('id, nombre, rol, sucursal_id, activo')
     .order('nombre')
     .limit(500);
@@ -937,8 +935,7 @@ export async function verificarPinVendedorSesionRuta(supabase, {
   // 2) PIN del recolector Panel RT (tabla repartidores)
   if (rid) {
     try {
-      const { data: rt, error } = await supabase
-        .from('repartidores')
+      const { data: rt, error } = await secureFrom('repartidores')
         .select('id, nombre, activo')
         .eq('id', rid)
         .maybeSingle();
@@ -1012,8 +1009,7 @@ export async function verificarPinAdminCorteRuta(supabase, {
 
   // Primero por id (fiable): el PIN debe ser del admin elegido
   try {
-    const { data: u, error } = await supabase
-      .from('usuarios')
+    const { data: u, error } = await secureFrom('usuarios')
       .select('id, nombre, rol, sucursal_id, activo')
       .eq('id', idEsperado)
       .maybeSingle();
@@ -1650,8 +1646,7 @@ export async function crearCargaRuta(supabase, {
 
   if (supabase && rtId) {
     try {
-      const { data: rt, error: eRt } = await supabase
-        .from('repartidores')
+      const { data: rt, error: eRt } = await secureFrom('repartidores')
         .select('id, nombre, activo')
         .eq('id', rtId)
         .maybeSingle();
@@ -1662,8 +1657,7 @@ export async function crearCargaRuta(supabase, {
       if (!repNombre) repNombre = rt.nombre || rtId;
       // Preferir usuario POS enlazado por nombre; si no, usar id del recolector RT
       if (!repId || String(repId).startsWith('rt:')) {
-        const { data: usuarios } = await supabase
-          .from('usuarios')
+        const { data: usuarios } = await secureFrom('usuarios')
           .select('id, nombre, activo')
           .order('nombre')
           .limit(500);
@@ -1677,16 +1671,14 @@ export async function crearCargaRuta(supabase, {
       return { ok: false, error: e?.message || String(e) };
     }
   } else if (supabase && repId) {
-    const { data: uRep, error: eRep } = await supabase
-      .from('usuarios')
+    const { data: uRep, error: eRep } = await secureFrom('usuarios')
       .select('id, nombre, rol, activo')
       .eq('id', repId)
       .maybeSingle();
     if (eRep) return { ok: false, error: eRep.message };
     if (!uRep || uRep.activo === false) {
       // Puede ser id de Panel RT guardado directo
-      const { data: rt } = await supabase
-        .from('repartidores')
+      const { data: rt } = await secureFrom('repartidores')
         .select('id, nombre, activo')
         .eq('id', repId)
         .maybeSingle();
@@ -1948,8 +1940,7 @@ export async function liberarCargosVentaRutaAlRecibir(supabase, { compra, usuari
 
   if (pago.montoEfectivo > 0 && !transitoId) {
     const folioEfe = familiaFoliosPago(venta.folio, pago.metodo).efectivo || venta.folio;
-    const ya = await supabase
-      .from('transito_efectivo')
+    const ya = await secureFrom('transito_efectivo')
       .select('id')
       .eq('num_traspaso', folioEfe)
       .limit(1);

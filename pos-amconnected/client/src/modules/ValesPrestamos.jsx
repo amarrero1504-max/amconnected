@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { numCuotasPorDefecto, primerCobroPorDefecto, textoCuotaPrestamo } from '../lib/prestamoCuotas.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   AVISO_FALTA_CONTABILIDAD,
   aprobarPrestamoAdmin,
@@ -571,8 +572,7 @@ export default function ValesPrestamos({ supabase, sucursal, user, irAPendientes
         if (r.aviso) setAviso((prev) => prev || r.aviso);
       });
     });
-    supabase
-      .from('usuarios')
+    secureFrom('usuarios')
       .select('id, nombre, rol, sucursal_id, tipo_empleado, activo, nomina_pagador')
       .order('nombre')
       .then(({ data }) => {

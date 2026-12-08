@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { SUCURSALES_BASE, etiquetaTienda, listarSucursalesParaUI, listarSucursalesOperativas } from '../constants/sucursales.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   DIAS_INVENTARIO,
   asignarDiaInventarioSucursal,
@@ -534,7 +535,7 @@ export default function Configuracion({
         'id, nombre, rol, sucursal_id, activo',
       ];
       for (const cols of intentos) {
-        const res = await supabase.from('usuarios').select(cols).order('nombre').limit(500);
+        const res = await secureFrom('usuarios').select(cols).order('nombre').limit(500);
         if (res.error) continue;
         if (cancelado) return;
         const list = (res.data || [])
@@ -587,15 +588,13 @@ export default function Configuracion({
       setUsuariosTurno([]);
       return;
     }
-    const { data, error } = await supabase
-      .from('usuarios')
+    const { data, error } = await secureFrom('usuarios')
       .select('id,nombre,rol,sucursal_id,turno_id,turno_horario,activo')
       .order('sucursal_id')
       .order('nombre');
     if (error) {
       if (String(error.message || '').includes('activo')) {
-        const retry = await supabase
-          .from('usuarios')
+        const retry = await secureFrom('usuarios')
           .select('id,nombre,rol,sucursal_id,turno_id,turno_horario')
           .order('sucursal_id')
           .order('nombre');

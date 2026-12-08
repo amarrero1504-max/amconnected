@@ -3,6 +3,7 @@ import { listarTodosLosRoles, normalizarRol, puedeGestionarUsuarios, EVENTO_ROLE
 import { ETIQUETA_AREA, PAGADORES_NOMINA } from '../lib/contabilidadConstants.js';
 import { etiquetaTienda, listarSucursales, normalizarCodigoTienda, esCentralAdmin } from '../constants/sucursales.js';
 import { leerTurnos, leerConfigHorario, esHorarioPersonalizado, resumenHorarioUsuario, EVENTO_TURNOS, nombreTurnoLegible, TURNO_AMBOS_ID, etiquetaTurno } from '../lib/turnos.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   agruparEmpleadosCatalogo,
   empleadosVisiblesParaTienda,
@@ -96,8 +97,7 @@ export default function Usuarios({ supabase, actor, sucursal, sucursalesLista, o
     if (!supabase) return;
     const cols =
       'id, nombre, rol, sucursal_id, activo, tipo_empleado, es_admin_principal, nomina_pagador, turno_id, turno_horario, dispositivo_id, dispositivo_id_2';
-    const { data, error } = await supabase
-      .from('usuarios')
+    const { data, error } = await secureFrom('usuarios')
       .select(cols)
       .order('sucursal_id')
       .order('nombre');

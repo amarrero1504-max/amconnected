@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { etiquetaTienda, listarSucursales } from '../constants/sucursales.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   AVISO_FALTA_AUTO_FIN,
   FRECUENCIAS_AUTO_FIN,
@@ -123,7 +124,7 @@ export default function AutoFin({ supabase, user }) {
     const [{ data: cli }, { data: emp }, prest] = await Promise.all([
       supabase.from('clientes').select('id,nombre,telefono').order('nombre').limit(500),
       // Incluye usuarios de MAIN y de tiendas (activos e inactivos; se filtra en UI).
-      supabase.from('usuarios').select('id,nombre,rol,sucursal_id,activo').order('nombre').limit(800),
+      secureFrom('usuarios').select('id,nombre,rol,sucursal_id,activo').order('nombre').limit(800),
       listarPrestamosActivosParaFinanciar(supabase, {}),
     ]);
     setClientes(cli || []);

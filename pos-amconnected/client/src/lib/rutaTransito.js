@@ -8,6 +8,7 @@
 
 import { normalizarCodigoTienda } from '../constants/sucursales.js';
 import { ahoraIsoNogales, slugRepartidorId } from './controlEfectivo.js';
+import { secureFrom } from './secureTable.js';
 
 function round2(n) {
   return Math.round((Number(n) || 0) * 100) / 100;
@@ -40,8 +41,7 @@ export async function resolverRepartidorId(supabase, vendedorId, vendedorNombre,
   const explicit = stripRtPrefix(opts.repartidorId);
   const prefer = stripRtPrefix(vendedorId);
   try {
-    const { data: reps, error } = await supabase
-      .from('repartidores')
+    const { data: reps, error } = await secureFrom('repartidores')
       .select('id,nombre,activo')
       .order('id');
     if (error) return { ok: false, error: error.message };
@@ -157,7 +157,7 @@ export async function registrarEfectivoTransitoVentaRuta(supabase, {
     fecha_hora: ahoraIsoNogales(),
     usuario_liquida: 'No Leído',
   };
-  const { data, error } = await supabase.from('transito_efectivo').insert([row]).select('id').single();
+  const { data, error } = await secureFrom('transito_efectivo').insert([row]).select('id').single();
   if (error) {
     const msg = error.message || String(error);
     if (/repartidor_id_fkey|foreign key/i.test(msg)) {

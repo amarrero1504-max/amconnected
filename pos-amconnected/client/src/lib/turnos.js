@@ -5,6 +5,7 @@ import { esPersonalCentralAdmin } from './usuariosAuth.js';
 import { extensionSesionActiva, tieneExtensionSesionTurno } from './extensionSesionTurno.js';
 import { detectarMobile } from './notificacionesDispositivo.js';
 import { LS_SUCURSAL, normalizarCodigoTienda } from '../constants/sucursales.js';
+import { secureFrom } from './secureTable.js';
 
 export const LS_TURNOS = 'pos3b_turnos_caja';
 export const LS_TIPO_HORARIO = 'pos3b_tipo_horario';
@@ -406,7 +407,7 @@ export async function sincronizarUsuariosConPatron(supabase, patronId) {
   if (!supabase || !patronId) return { ok: false, count: 0 };
   const horario = horarioDesdePatronRotacion(patronId);
   if (!horario) return { ok: false, count: 0 };
-  const { data, error } = await supabase.from('usuarios').select('id,turno_horario');
+  const { data, error } = await secureFrom('usuarios').select('id,turno_horario');
   if (error) return { ok: false, error: error.message, count: 0 };
   const ids = (data || []).filter((u) => parseTurnoHorario(u.turno_horario)?.patron === patronId).map((u) => u.id);
   const { updateUsuarioServidor } = await import('./serverAuth.js');

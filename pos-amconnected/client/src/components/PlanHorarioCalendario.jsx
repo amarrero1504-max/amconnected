@@ -3,6 +3,7 @@ import { esCentralAdmin, etiquetaTienda } from '../constants/sucursales.js';
 import { listarEmpleadosRh } from '../lib/rhAba3b.js';
 import { leerTurnos } from '../lib/turnos.js';
 import { normalizarRol } from '../lib/roles.js';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   COLORES_PLAN_HORARIO,
   DIAS_PLAN_HORARIO,
@@ -58,12 +59,12 @@ function colorTextoSobre(bg) {
 async function cargarUsuariosPlan(supabase) {
   if (!supabase) return [];
   const selectFull = 'id,nombre,rol,sucursal_id,turno_id,turno_horario,activo,tipo_empleado';
-  let res = await supabase.from('usuarios').select(selectFull).order('nombre');
+  let res = await secureFrom('usuarios').select(selectFull).order('nombre');
   if (res.error && String(res.error.message || '').includes('tipo_empleado')) {
-    res = await supabase.from('usuarios').select('id,nombre,rol,sucursal_id,turno_id,turno_horario,activo').order('nombre');
+    res = await secureFrom('usuarios').select('id,nombre,rol,sucursal_id,turno_id,turno_horario,activo').order('nombre');
   }
   if (res.error && String(res.error.message || '').includes('activo')) {
-    res = await supabase.from('usuarios').select('id,nombre,rol,sucursal_id,turno_id,turno_horario').order('nombre');
+    res = await secureFrom('usuarios').select('id,nombre,rol,sucursal_id,turno_id,turno_horario').order('nombre');
   }
   if (res.error) return [];
   return (res.data || []).filter((u) => u?.activo !== false);

@@ -1,6 +1,7 @@
 import { montosPagoDesdeVentaRuta, ventaPendienteRecepcion } from './compraGastoCorte.js';
 import { normalizarCodigoTienda } from '../constants/sucursales.js';
 import { inicioDia, finDia, ymdNogalesFromDate } from './corteCaja.js';
+import { secureFrom } from './secureTable.js';
 
 const MAX_PAGINAS = 30;
 const TAMANO_PAGINA = 1000;
@@ -112,8 +113,7 @@ export async function listarGastosRutaPorRango(supabase, { desde, hasta } = {}) 
   const fin = finDia(hasta || desde).toISOString();
   const data = [];
   for (let pagina = 0; pagina < MAX_PAGINAS; pagina += 1) {
-    const { data: lote, error } = await supabase
-      .from('transito_efectivo')
+    const { data: lote, error } = await secureFrom('transito_efectivo')
       .select('id, monto, fecha_hora, num_traspaso, descripcion_gasto, estatus, repartidor_id')
       .eq('tipo_movimiento', 'Gasto')
       .gte('fecha_hora', ini)
@@ -195,13 +195,12 @@ export function gastosPosterioresALiquidacion(gastos, cortes) {
 /** Recolectores y la fecha de su última liquidación (repartidorId → ISO). */
 export async function cargarCortesLiquidacion(supabase) {
   if (!supabase) return { repartidores: [], cortes: new Map() };
-  const { data: reps } = await supabase.from('repartidores').select('id, nombre');
+  const { data: reps } = await secureFrom('repartidores').select('id, nombre');
   const repartidores = reps || [];
 
   const cortes = new Map();
   await Promise.all(repartidores.map(async (r) => {
-    const { data } = await supabase
-      .from('transito_efectivo')
+    const { data } = await secureFrom('transito_efectivo')
       .select('fecha_liquidacion')
       .eq('repartidor_id', r.id)
       .eq('estatus', 'Liquidado')

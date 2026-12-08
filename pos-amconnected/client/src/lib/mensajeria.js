@@ -14,6 +14,7 @@ import { esAdministradorPrincipal, normalizarNombrePersona } from './adminPrinci
 import { esPrivilegioNombreLegacy, normalizarRol } from './roles.js';
 import { esUsuarioCubreTurno } from './cubreTurno.js';
 import { leerTurnos, turnoActual } from './turnos.js';
+import { secureFrom } from './secureTable.js';
 import {
   etiquetaTienda,
   equivalentesCodigoTienda,
@@ -605,11 +606,11 @@ export async function listarCompaneros(supabase, { user, sucursal }) {
   const todos = puedeVerTodosLosChats(user) || esRolTecnico(user);
   const mia = sucursalDeSesionChat(user, sucursal);
   const columnas = 'id,nombre,rol,sucursal_id,activo';
-  let q = supabase.from('usuarios').select(columnas).limit(400);
+  let q = secureFrom('usuarios').select(columnas).limit(400);
   if (!todos) q = q.in('sucursal_id', equivalentesCodigoTienda(mia));
   let { data, error } = await q;
   if (error && /activo|column/i.test(String(error.message || ''))) {
-    q = supabase.from('usuarios').select('id,nombre,rol,sucursal_id').limit(400);
+    q = secureFrom('usuarios').select('id,nombre,rol,sucursal_id').limit(400);
     if (!todos) q = q.in('sucursal_id', equivalentesCodigoTienda(mia));
     ({ data, error } = await q);
   }

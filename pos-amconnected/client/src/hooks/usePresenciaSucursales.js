@@ -19,8 +19,11 @@ export function usePresenciaSucursales({ supabase, sucursal, sesion, usuarioNomb
   const refrescar = useCallback(async () => {
     if (!supabase || !habilitado) return;
     const r = await cargarPresenciaSucursales(supabase);
-    if (r.sinTabla) setAviso(r.aviso || '');
-    else if (r.error) setAviso(r.error);
+    // Tabla opcional: no molestar en login con aviso rojo; solo log.
+    if (r.sinTabla) {
+      if (typeof console !== 'undefined') console.warn(r.aviso || '');
+      setAviso('');
+    } else if (r.error) setAviso(r.error);
     else setAviso('');
     if (r.map) setPresenciaMap(r.map);
   }, [supabase, habilitado]);

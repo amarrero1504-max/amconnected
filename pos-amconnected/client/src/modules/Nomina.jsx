@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { secureFrom } from '../lib/secureTable.js';
 import {
   AVISO_FALTA_NOMINA,
   cargarDatosNomina,
@@ -183,13 +184,11 @@ export default function Nomina({ supabase, sucursal, user }) {
       const { fusionar = true, lineasBase = null, excluidosIds = excluidos } = opts;
       setCargando(true);
       setErr('');
-      let empleadosRes = await supabase
-        .from('usuarios')
+      let empleadosRes = await secureFrom('usuarios')
         .select('id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, turno_id, turno_horario, activo, es_admin_principal')
         .order('nombre');
       if (empleadosRes.error && /es_admin_principal|activo/i.test(String(empleadosRes.error.message || ''))) {
-        empleadosRes = await supabase
-          .from('usuarios')
+        empleadosRes = await secureFrom('usuarios')
           .select('id, nombre, rol, sucursal_id, tipo_empleado, nomina_pagador, turno_id, turno_horario')
           .order('nombre');
       }
