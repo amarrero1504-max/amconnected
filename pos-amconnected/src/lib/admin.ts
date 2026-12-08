@@ -1,7 +1,7 @@
 import "server-only";
 import type { PosAmcSession } from "@/lib/session";
 import { getSupabaseServer } from "@/lib/supabase-server";
-import { esAdmin } from "@/lib/session";
+import { esAdmin, esSesionSocio } from "@/lib/session";
 
 /**
  * Administrador principal de la empresa: solo la marca `es_admin_principal`.
@@ -11,7 +11,7 @@ export function esAdminPrincipalSession(
   session: PosAmcSession | null | undefined,
   flags?: { es_admin_principal?: boolean | null },
 ): boolean {
-  if (!session || !esAdmin(session.rol)) return false;
+  if (!session || esSesionSocio(session) || !esAdmin(session.rol)) return false;
   return flags?.es_admin_principal === true || session.esAdminPrincipal === true;
 }
 
@@ -20,6 +20,13 @@ export async function requireAdminPrincipal(
 ): Promise<{ ok: true; session: PosAmcSession } | { ok: false; status: number; error: string }> {
   if (!session) {
     return { ok: false, status: 401, error: "Sesión requerida." };
+  }
+  if (esSesionSocio(session)) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Solo el administrador principal puede realizar esta acción.",
+    };
   }
   if (!esAdmin(session.rol)) {
     return {

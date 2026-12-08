@@ -353,64 +353,84 @@ export async function crearClienteMaquinas(supabase, row = {}) {
     pct_descuento: Number(row.pct_descuento ?? 0.15),
     pct_empresa: Number(row.pct_empresa ?? 0.6),
     pct_cliente: Number(row.pct_cliente ?? 0.4),
-    updated_at: new Date().toISOString(),
   };
 
+  // Offline / sin Supabase: solo local (sin PIN).
   if (!supabase) {
     const lista = leerLocalClientes();
     if (lista.some((c) => c.slug === slug)) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
-    const item = { ...payload, slug, id: `local-${Date.now()}`, created_at: new Date().toISOString() };
+    const item = {
+      ...payload,
+      slug,
+      id: `local-${Date.now()}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
     lista.push(item);
     guardarLocalClientes(lista);
-    return { ok: true, data: item, soloLocal: true, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
+    return { ok: true, data: sinPinAcceso(item), soloLocal: true, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
   }
 
-  const { data, error } = await supabase.from('clientes_maquinas').insert([payload]).select('*').single();
-  if (error) {
-    if (faltaTabla(error)) {
-      const lista = leerLocalClientes();
-      const item = { ...payload, id: `local-${Date.now()}`, created_at: new Date().toISOString() };
-      lista.push(item);
-      guardarLocalClientes(lista);
-      return { ok: true, data: item, soloLocal: true, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
+  // Escrituras privilegiadas solo en servidor (admin principal).
+  try {
+    const { clientesMaquinasActionServidor } = await import('./serverAuth.js');
+    const r = await clientesMaquinasActionServidor('create', { payload });
+    if (!r.ok) {
+      if (/tabla|does not exist|schema cache/i.test(String(r.error || ''))) {
+        const lista = leerLocalClientes();
+        const item = {
+          ...payload,
+          id: `local-${Date.now()}`,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        lista.push(item);
+        guardarLocalClientes(lista);
+        return { ok: true, data: sinPinAcceso(item), soloLocal: true, aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
+      }
+      return { ok: false, error: r.error || 'No autorizado.' };
     }
-    if (String(error.message || '').toLowerCase().includes('duplicate') || error.code === '23505') {
-      payload.slug = `${slug}-${Date.now().toString(36).slice(-3)}`;
-      const r2 = await supabase.from('clientes_maquinas').insert([payload]).select('*').single();
-      if (r2.error) return { ok: false, error: r2.error.message };
-      return { ok: true, data: r2.data };
-    }
-    return { ok: false, error: error.message };
+    return { ok: true, data: sinPinAcceso(r.cliente) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo crear el socio.',
+    };
   }
-  return { ok: true, data };
 }
 
 export async function actualizarClienteMaquinas(supabase, id, patch = {}) {
   if (!id) return { ok: false, error: 'Cliente inválido.' };
-  const clean = {
-    ...patch,
-    updated_at: new Date().toISOString(),
-  };
+  // Nunca enviar PIN ni usuario_id desde el browser.
+  const { pin_acceso: _p, usuario_id: _u, id: _i, ...rest } = patch || {};
+  const clean = { ...rest };
   if (clean.nombre != null) clean.nombre = String(clean.nombre).trim();
+
   if (!supabase || String(id).startsWith('local-')) {
-    const lista = leerLocalClientes().map((c) => (String(c.id) === String(id) ? { ...c, ...clean } : c));
+    const lista = leerLocalClientes().map((c) =>
+      String(c.id) === String(id) ? { ...c, ...clean, updated_at: new Date().toISOString() } : c,
+    );
     guardarLocalClientes(lista);
-    return { ok: true, data: lista.find((c) => String(c.id) === String(id)) };
+    return { ok: true, data: sinPinAcceso(lista.find((c) => String(c.id) === String(id))) };
   }
-  const { data, error } = await supabase.from('clientes_maquinas').update(clean).eq('id', id).select('*').single();
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, data };
+
+  try {
+    const { clientesMaquinasActionServidor } = await import('./serverAuth.js');
+    const r = await clientesMaquinasActionServidor('update', { id, patch: clean });
+    if (!r.ok) return { ok: false, error: r.error || 'No autorizado.' };
+    return { ok: true, data: sinPinAcceso(r.cliente) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo actualizar el socio.',
+    };
+  }
 }
 
 /** Baja lógica del cliente (activo=false). Opcionalmente desactiva el usuario vinculado. */
 export async function eliminarClienteMaquinas(supabase, cliente, { desactivarUsuario = true } = {}) {
   if (!cliente?.id) return { ok: false, error: 'Cliente inválido.' };
   const id = cliente.id;
-
-  if (desactivarUsuario && cliente.usuario_id && supabase && !String(cliente.usuario_id).startsWith('local-')) {
-    const { updateUsuarioServidor } = await import('./serverAuth.js');
-    await updateUsuarioServidor(cliente.usuario_id, { activo: false });
-  }
 
   if (!supabase || String(id).startsWith('local-')) {
     const lista = leerLocalClientes().map((c) =>
@@ -419,26 +439,40 @@ export async function eliminarClienteMaquinas(supabase, cliente, { desactivarUsu
         : c,
     );
     guardarLocalClientes(lista);
-    return { ok: true, data: lista.find((c) => String(c.id) === String(id)), aviso: !supabase ? AVISO_FALTA_CLIENTES_MAQUINAS : null };
+    return {
+      ok: true,
+      data: sinPinAcceso(lista.find((c) => String(c.id) === String(id))),
+      aviso: !supabase ? AVISO_FALTA_CLIENTES_MAQUINAS : null,
+    };
   }
 
-  const { data, error } = await supabase
-    .from('clientes_maquinas')
-    .update({ activo: false, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error) {
-    if (faltaTabla(error)) {
-      const lista = leerLocalClientes().map((c) =>
-        String(c.id) === String(id) ? { ...c, activo: false, updated_at: new Date().toISOString() } : c,
-      );
-      guardarLocalClientes(lista);
-      return { ok: true, data: lista.find((c) => String(c.id) === String(id)), aviso: AVISO_FALTA_CLIENTES_MAQUINAS };
+  try {
+    const { clientesMaquinasActionServidor } = await import('./serverAuth.js');
+    const r = await clientesMaquinasActionServidor('delete', {
+      id,
+      desactivarUsuario: desactivarUsuario !== false,
+    });
+    if (!r.ok) {
+      if (/tabla|does not exist|schema cache/i.test(String(r.error || ''))) {
+        const lista = leerLocalClientes().map((c) =>
+          String(c.id) === String(id) ? { ...c, activo: false, updated_at: new Date().toISOString() } : c,
+        );
+        guardarLocalClientes(lista);
+        return {
+          ok: true,
+          data: sinPinAcceso(lista.find((c) => String(c.id) === String(id))),
+          aviso: AVISO_FALTA_CLIENTES_MAQUINAS,
+        };
+      }
+      return { ok: false, error: r.error || 'No autorizado.' };
     }
-    return { ok: false, error: error.message };
+    return { ok: true, data: sinPinAcceso(r.cliente) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'No se pudo eliminar el socio.',
+    };
   }
-  return { ok: true, data };
 }
 
 export async function obtenerClientePorUsuarioId(supabase, usuarioId) {
@@ -494,7 +528,8 @@ export function esUsuarioSocio3B(user) {
 export function usuarioSesionDesdeSocio3B(cliente) {
   if (!cliente?.id) return null;
   return {
-    id: cliente.usuario_id || `socio-${cliente.id}`,
+    // Nunca usar usuario_id de la fila: la sesión socio no debe mapear a usuarios.
+    id: `socio-${cliente.id}`,
     nombre: cliente.nombre || 'Socio 3B',
     rol: 'Cliente',
     sucursal_id: 'MAIN',

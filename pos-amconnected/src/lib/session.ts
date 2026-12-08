@@ -5,12 +5,17 @@ import { sealData, unsealData } from "iron-session";
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { isSessionRevoked, revokeSession } from "@/lib/rate-limit";
 
+export type PosAmcSessionKind = "usuario" | "socio";
+
 export type PosAmcSession = {
   userId: string;
   nombre: string;
   rol: string;
   sucursalId: string | null;
   esAdminPrincipal?: boolean;
+  /** socio = login por PIN de clientes_maquinas; no revalidar contra usuarios. */
+  kind?: PosAmcSessionKind;
+  socioId?: string | null;
   jti: string;
   issuedAt: number;
 };
@@ -26,6 +31,14 @@ function password(): string {
   const g = globalThis as G;
   g.__posAmcSessionPassword ??= randomBytes(32).toString("hex");
   return g.__posAmcSessionPassword;
+}
+
+export function esSesionSocio(
+  session: PosAmcSession | null | undefined,
+): boolean {
+  if (!session) return false;
+  if (session.kind === "socio") return true;
+  return String(session.userId || "").startsWith("socio-");
 }
 
 export async function getSession(): Promise<PosAmcSession | null> {
@@ -45,6 +58,58 @@ export async function getSession(): Promise<PosAmcSession | null> {
 export async function getVerifiedSession(): Promise<PosAmcSession | null> {
   const session = await getSession();
   if (!session) return null;
+
+  // Socio: nunca heredar rol/es_admin_principal de usuarios.usuario_id.
+  if (esSesionSocio(session)) {
+    try {
+      const sb = getSupabaseServer();
+      const socioId =
+        String(session.socioId || "").trim() ||
+        String(session.userId || "").replace(/^socio-/, "");
+      if (!socioId) {
+        await clearSession();
+        return null;
+      }
+      const { data, error } = await sb
+        .from("clientes_maquinas")
+        .select("id, nombre, activo")
+        .eq("id", socioId)
+        .maybeSingle();
+      if (error || !data || data.activo === false) {
+        await clearSession();
+        return null;
+      }
+      // Rol fijo Cliente; nunca elevar privilegios.
+      const locked: PosAmcSession = {
+        ...session,
+        kind: "socio",
+        socioId: String(data.id),
+        userId: `socio-${data.id}`,
+        nombre: String(data.nombre || session.nombre),
+        rol: "Cliente",
+        sucursalId: "MAIN",
+        esAdminPrincipal: false,
+      };
+      if (
+        locked.rol !== session.rol ||
+        locked.userId !== session.userId ||
+        Boolean(session.esAdminPrincipal) ||
+        session.kind !== "socio"
+      ) {
+        await setSession(locked);
+        return locked;
+      }
+      return locked;
+    } catch {
+      return {
+        ...session,
+        kind: "socio",
+        rol: "Cliente",
+        esAdminPrincipal: false,
+      };
+    }
+  }
+
   try {
     const sb = getSupabaseServer();
     const { data, error } = await sb
@@ -64,6 +129,7 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
     ) {
       const fresh: PosAmcSession = {
         ...session,
+        kind: "usuario",
         nombre: String(data.nombre || session.nombre),
         rol,
         sucursalId: data.sucursal_id ? String(data.sucursal_id) : null,
@@ -72,7 +138,7 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
       await setSession(fresh);
       return fresh;
     }
-    return { ...session, esAdminPrincipal };
+    return { ...session, kind: "usuario", esAdminPrincipal };
   } catch {
     return session;
   }
@@ -82,12 +148,17 @@ export async function setSession(
   session: Omit<PosAmcSession, "jti" | "issuedAt"> &
     Partial<Pick<PosAmcSession, "jti" | "issuedAt">>,
 ): Promise<PosAmcSession> {
+  const kind: PosAmcSessionKind =
+    session.kind ||
+    (String(session.userId || "").startsWith("socio-") ? "socio" : "usuario");
   const full: PosAmcSession = {
     userId: session.userId,
     nombre: session.nombre,
-    rol: session.rol,
+    rol: kind === "socio" ? "Cliente" : session.rol,
     sucursalId: session.sucursalId,
-    esAdminPrincipal: Boolean(session.esAdminPrincipal),
+    esAdminPrincipal: kind === "socio" ? false : Boolean(session.esAdminPrincipal),
+    kind,
+    socioId: kind === "socio" ? session.socioId || null : null,
     jti: session.jti || randomUUID(),
     issuedAt: session.issuedAt || Date.now(),
   };
