@@ -191,7 +191,14 @@ export async function vincularDispositivoUsuario(supabase, userId, deviceId, use
     };
   }
 
-  const { error } = await supabase.from('usuarios').update(patch).eq('id', userId);
+  let error = null;
+  try {
+    const { updateUsuarioDispositivoServidor } = await import('./serverAuth.js');
+    const r = await updateUsuarioDispositivoServidor(userId, patch);
+    if (!r.ok) error = { message: r.error || 'No autorizado.' };
+  } catch (e) {
+    error = { message: e instanceof Error ? e.message : 'No se pudo vincular.' };
+  }
   if (!error) {
     try {
       const { auditarDispositivo } = await import('./auditoriaUso.js');

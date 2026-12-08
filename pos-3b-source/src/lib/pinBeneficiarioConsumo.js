@@ -102,25 +102,30 @@ export async function verificarPinBeneficiarioConsumo(supabase, pin, nombreBenef
     };
   }
 
-  const { data, error } = await supabase.from('usuarios').select('id, nombre, pin, rol, sucursal_id, activo, tipo_empleado').eq('pin', p);
-  if (error) return { ok: false, error: error.message };
-
-  const candidatos = (data || []).filter((u) => usuarioEstaActivo(u));
-  if (!candidatos.length) {
-    return { ok: false, error: 'PIN incorrecto.' };
-  }
-
-  const match = candidatos.find((u) => nombreCoincideBeneficiario(u.nombre, ben));
-  if (!match) {
+  try {
+    const { resolverPinServidor } = await import('./serverAuth.js');
+    const r = await resolverPinServidor(p, 'MAIN', { requireSession: true });
+    if (r.error || !r.user) {
+      return { ok: false, error: r.error || 'PIN incorrecto.' };
+    }
+    if (!usuarioEstaActivo(r.user)) {
+      return { ok: false, error: 'PIN incorrecto.' };
+    }
+    if (!nombreCoincideBeneficiario(r.user.nombre, ben)) {
+      return {
+        ok: false,
+        error: `PIN no corresponde a ${ben.etiqueta}. Debe ingresarlo él mismo.`,
+      };
+    }
+    return {
+      ok: true,
+      usuario: r.user,
+      beneficiario: ben,
+    };
+  } catch (error) {
     return {
       ok: false,
-      error: `PIN no corresponde a ${ben.etiqueta}. Debe ingresarlo él mismo.`,
+      error: error instanceof Error ? error.message : 'No se pudo validar el PIN.',
     };
   }
-
-  return {
-    ok: true,
-    usuario: match,
-    beneficiario: ben,
-  };
 }

@@ -985,34 +985,32 @@ export async function verificarPinVendedorSesionRuta(supabase, {
     }
   }
 
-  // 3) Último intento: buscar por PIN en usuarios y exigir que sea el seleccionado
+  // 3) Último intento: validar PIN en servidor y exigir que sea el seleccionado
   if (uid) {
-    const { data, error } = await supabase
-      .from('usuarios')
-      .select('id, nombre, rol, sucursal_id, activo, pin')
-      .eq('pin', p)
-      .limit(20);
-    if (!error) {
-      const match = (data || []).find(
-        (u) => u?.activo !== false && String(u.id) === uid && String(u.pin ?? '').trim() === p,
-      );
-      if (match) {
+    try {
+      const { resolverPinServidor } = await import('./serverAuth.js');
+      const r = await resolverPinServidor(p, sel?.sucursal_id || 'MAIN', {
+        requireSession: true,
+      });
+      if (r.user && r.user?.activo !== false && String(r.user.id) === uid) {
         return {
           ok: true,
           user: {
-            id: match.id,
-            nombre: match.nombre,
-            rol: match.rol,
-            sucursal_id: match.sucursal_id,
+            id: r.user.id,
+            nombre: r.user.nombre,
+            rol: r.user.rol,
+            sucursal_id: r.user.sucursal_id,
             fuente: sel.fuente || 'usuario',
-            usuario_id: match.id,
+            usuario_id: r.user.id,
             repartidor_id: rid,
           },
         };
       }
-      if ((data || []).some((u) => u?.activo !== false)) {
+      if (r.user) {
         return { ok: false, error: 'El PIN no corresponde al vendedor seleccionado.' };
       }
+    } catch {
+      /* fall through */
     }
   }
 
