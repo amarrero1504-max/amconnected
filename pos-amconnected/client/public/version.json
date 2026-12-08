@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
-  "buildId": "c349edd",
-  "branch": "cursor/pos-amconnected-ct-pin-server-5d3c",
-  "builtAt": "2026-12-08T06:37:32.951Z",
+  "buildId": "e1b82ce",
+  "branch": "cursor/pos-amconnected-build-fix-5d3c",
+  "builtAt": "2026-12-08T06:56:00.000Z",
   "title": "Gráficas con captura manual del auditor",
   "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
