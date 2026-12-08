@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { firmaInventarioDesdeFirmante, firmaInventarioYaRegistrada, resolverFirmanteInventario } from './firmaInventarioPin.js';
 import { normalizarFirmasInventario } from './resultadoInventario.js';
-import { validarPinTemporalCt, ventanaPinParaFecha } from './cubreSolicitudes.js';
+import { resolverPinTemporalEncontrado, ventanaPinParaFecha } from './cubreSolicitudes.js';
 
 const sinUsuario = async () => ({ user: null, error: null });
 const solicitud = { id: 'sol1', estado: 'aceptada', pin_temporal: '4827', sucursal_id: 'FUSION', fecha: '2026-10-27', turno_id: 'tarde', turno_etiqueta: 'Tarde', ct_nombre: 'Rosa CT', ...ventanaPinParaFecha('2026-10-27', 'tarde', 'Tarde') };
-const dbCon = (rows) => ({ from: () => { const q = { select: () => q, eq: () => q, in: () => q, order: () => q, limit: () => Promise.resolve({ data: rows, error: null }) }; return q; } });
+const validarDesde = (rows) => async (_db, _p, suc, ahora) => resolverPinTemporalEncontrado(rows, String(suc || '').toUpperCase(), ahora || new Date());
 
 test('usuario normal de la tienda firma con su PIN', async () => {
   const r = await resolverFirmanteInventario({}, '1111', 'FUSION', { buscarUsuario: async () => ({ user: { id: 'u1', nombre: 'Ana' } }) });
@@ -15,22 +15,22 @@ test('usuario normal de la tienda firma con su PIN', async () => {
 
 test('PIN temporal de CT activo en la tienda firma y queda marcado como CT', async () => {
   const ahora = new Date('2026-10-27T20:00:00-07:00');
-  const r = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: (d, p, s, a) => validarPinTemporalCt(dbCon([solicitud]), p, s, a), ahora });
+  const r = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: validarDesde([solicitud]), ahora });
   assert.equal(r.ok, true);
   assert.deepEqual(r.firmante, { nombre: 'Rosa CT', usuario_id: null, cubre_turno: true, cubre_solicitud_id: 'sol1' });
 });
 
 test('PIN temporal de CT de otra tienda no firma', async () => {
-  const r = await resolverFirmanteInventario({}, '4827', '3B7', { buscarUsuario: sinUsuario, validarPinCt: (d, p, s) => validarPinTemporalCt(dbCon([solicitud]), p, s) });
+  const r = await resolverFirmanteInventario({}, '4827', '3B7', { buscarUsuario: sinUsuario, validarPinCt: validarDesde([solicitud]) });
   assert.equal(r.ok, false);
 });
 
 test('PIN temporal vencido o de fecha futura no firma y explica el motivo', async () => {
   const vencida = { ...solicitud, fecha: '2026-01-10', ...ventanaPinParaFecha('2026-01-10', 'tarde', 'Tarde') };
-  const r = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: (d, p, s) => validarPinTemporalCt(dbCon([vencida]), p, s) });
+  const r = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: validarDesde([vencida]) });
   assert.equal(r.ok, false); assert.match(r.error, /venci/i);
   const futura = { ...solicitud, fecha: '2099-01-10', ...ventanaPinParaFecha('2099-01-10', 'tarde', 'Tarde') };
-  const f = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: (d, p, s) => validarPinTemporalCt(dbCon([futura]), p, s) });
+  const f = await resolverFirmanteInventario({}, '4827', 'FUSION', { buscarUsuario: sinUsuario, validarPinCt: validarDesde([futura]) });
   assert.equal(f.ok, false); assert.match(f.error, /2099-01-10/);
 });
 

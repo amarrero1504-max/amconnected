@@ -743,8 +743,8 @@ export async function verificarPinCajero(supabase, pin, sucursal) {
 
   // PIN temporal CT: mismo privilegio de caja en la tienda/día de la cobertura.
   try {
-    const { validarPinTemporalCt, construirUsuarioDesdeSolicitudCt } = await import('./cubreSolicitudes.js');
-    const pinTemp = await validarPinTemporalCt(supabase, pin, sucursal);
+    const { validarPinTemporalCtVerificar, construirUsuarioDesdeSolicitudCt } = await import('./cubreSolicitudes.js');
+    const pinTemp = await validarPinTemporalCtVerificar(supabase, pin, sucursal);
     if (pinTemp.ok && pinTemp.solicitud) {
       return {
         ok: true,

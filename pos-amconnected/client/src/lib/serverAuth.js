@@ -277,6 +277,44 @@ export async function loginRepartidorPinServidor(pin) {
   };
 }
 
+/**
+ * Valida PIN temporal de cobertura CT en el servidor (rate-limit; sin query anon).
+ * @param {string} pin
+ * @param {string} sucursalId
+ * @param {{ login?: boolean }} [opts] login=false omite cookie de sesión (firma/checador).
+ */
+export async function verifyPinTemporalCtServidor(pin, sucursalId, opts = {}) {
+  const { res, data } = await postJson('/api/auth/cubre-pin-temporal', {
+    pin: String(pin || '').trim(),
+    sucursalId: String(sucursalId || '').trim(),
+    login: opts.login !== false,
+  });
+  if (res.status === 429) {
+    return {
+      ok: false,
+      match: false,
+      error: data?.error || 'Demasiados intentos.',
+      razon: 'rate_limit',
+    };
+  }
+  if (res.status >= 500 || (data && data.ok === false && !data.match)) {
+    return {
+      ok: false,
+      match: false,
+      error: data?.error || 'Error de servidor.',
+    };
+  }
+  return {
+    ok: Boolean(data?.ok),
+    match: Boolean(data?.match && (data?.usuario || data?.solicitud)),
+    faltaTabla: Boolean(data?.faltaTabla),
+    razon: data?.razon || null,
+    error: data?.error || null,
+    usuario: data?.usuario || null,
+    solicitud: data?.solicitud || null,
+  };
+}
+
 /** Login PIN móvil CT (servidor; no descarga PINs). */
 export async function verifyPinMovilCtServidor(pin, { deviceId, isMobile } = {}) {
   const { res, data } = await postJson('/api/auth/cubre-pin-movil', {
