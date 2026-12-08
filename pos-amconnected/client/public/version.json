@@ -1,20 +1,20 @@
 {
-  "version": "1.1.1",
-  "buildId": "ct-pin-tmp",
+  "version": "1.1.0",
+  "buildId": "ed76718",
   "branch": "cursor/pos-amconnected-ct-pin-server-5d3c",
-  "builtAt": "2026-12-08T07:20:00.000Z",
-  "title": "PIN temporal CT validado en servidor",
-  "summary": "El PIN temporal de cobertura CT se valida en el servidor con rate-limit y sesión; el browser ya no consulta pos_cubre_solicitudes por PIN.",
+  "builtAt": "2026-12-08T07:19:07.009Z",
+  "title": "Gráficas con captura manual del auditor",
+  "summary": "Reportes → Gráficas usa solo el faltante/total que captura el auditor (bono), no los conteos del sistema. Pareto entre todas las tiendas.",
   "changes": [
-    "Move cover-team temporary PIN login to the server with rate limiting",
-    "Strip pin_temporal from API responses used for login",
-    "Checador / firma / CxC verify via server without creating a cashier session cookie when not logging in",
-    "Move Socio 3B PIN login to the server and fix rate-limit IP keying. (#27)",
     "Gráficas: solo datos manuales del auditor (campo 1 y 2)",
     "Pareto entre sucursales por faltante capturado",
     "Por tienda: cada captura guardada como columna",
     "Ya no se mezclan faltantes del conteo del sistema",
+    "Move cover-team temporary PIN validation to the server",
+    "Move Socio 3B PIN login to the server and fix rate-limit IP keying. (#27)",
+    "Align remove-name-backdoor branch with main (#26)",
     "Harden pos-amconnected publish: repartidores API and remaining XSS (#25)",
-    "Remove name-based admin backdoor and fix liquidation XSS (#24)"
+    "Remove name-based admin backdoor and fix liquidation XSS (#24)",
+    "Move RH and privileged user writes to principal-admin APIs (#23)"
   ]
 }
