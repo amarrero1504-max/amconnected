@@ -27,6 +27,12 @@ export async function resolvePinServer(
 ): Promise<{ user: Omit<UserRow, "pin"> | null; error: string | null }> {
   const p = String(pin || "").trim();
   if (!p) return { user: null, error: "Escribe tu PIN." };
+  if (!/^\d+$/.test(p) || p.length < 3 || p.length > 12) {
+    return {
+      user: null,
+      error: "El PIN debe ser numérico (3 a 12 dígitos).",
+    };
+  }
   const suc = String(sucursalActiva || "").trim() || "MAIN";
 
   const { data: exactos, error: e1 } = await sb

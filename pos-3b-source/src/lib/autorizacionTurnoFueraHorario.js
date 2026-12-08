@@ -200,7 +200,7 @@ export async function verificarPinAdministradorGlobal(supabase, pin) {
   for (const candidato of variantes) {
     try {
       const { resolverPinServidor } = await import('./serverAuth.js');
-      const r = await resolverPinServidor(candidato, 'MAIN', { requireSession: true });
+      const r = await resolverPinServidor(candidato, 'MAIN');
       if (r.error && !r.user) {
         lastError = { message: r.error };
         continue;

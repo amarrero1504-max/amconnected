@@ -155,9 +155,7 @@ export async function verificarPinCargoFueraTurno(supabase, pin, empleado) {
   if (!p) return { ok: false, error: `Fuera de turno: ingresa el NIP de ${nombre}.` };
   try {
     const { resolverPinServidor } = await import('./serverAuth.js');
-    const r = await resolverPinServidor(p, empleado?.sucursal_id || 'MAIN', {
-      requireSession: true,
-    });
+    const r = await resolverPinServidor(p, empleado?.sucursal_id || 'MAIN');
     if (r.error || !r.user) {
       return { ok: false, error: r.error || 'NIP incorrecto.' };
     }

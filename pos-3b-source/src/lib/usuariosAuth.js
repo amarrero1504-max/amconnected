@@ -133,7 +133,7 @@ export async function buscarUsuarioPorPinYSucursal(supabase, pin, sucursalActiva
     const usarLogin = opts.forzarLoginServidor !== false && !opts.soloResolver;
     const result = usarLogin
       ? await loginConPinServidor(p, suc)
-      : await resolverPinServidor(p, suc, { requireSession: opts.requireSession !== false });
+      : await resolverPinServidor(p, suc);
     if (result.error) return { user: null, error: result.error };
     if (!result.user) return { user: null, error: null };
     if (esAdminPrincipalOculto(result.user)) {
@@ -217,7 +217,7 @@ export async function pinUsuarioOcupadoEnSucursal(supabase, pin, sucursalActiva,
   const suc = normalizarCodigoTienda(sucursalActiva);
   try {
     const { resolverPinServidor } = await import('./serverAuth.js');
-    const r = await resolverPinServidor(p, suc, { requireSession: true });
+    const r = await resolverPinServidor(p, suc);
     if (!r.user) return { ocupado: false };
     if (excluirUsuarioId && String(r.user.id) === String(excluirUsuarioId)) {
       return { ocupado: false };

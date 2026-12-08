@@ -104,7 +104,7 @@ export async function verificarPinBeneficiarioConsumo(supabase, pin, nombreBenef
 
   try {
     const { resolverPinServidor } = await import('./serverAuth.js');
-    const r = await resolverPinServidor(p, 'MAIN', { requireSession: true });
+    const r = await resolverPinServidor(p, 'MAIN');
     if (r.error || !r.user) {
       return { ok: false, error: r.error || 'PIN incorrecto.' };
     }
