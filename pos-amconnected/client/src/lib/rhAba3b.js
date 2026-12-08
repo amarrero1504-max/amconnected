@@ -1,5 +1,5 @@
 import { etiquetaTienda, listarSucursalesOperativas, normalizarCodigoTienda } from '../constants/sucursales.js';
-import { esAdministradorPrincipal, nombreEsAdminPrincipal, verificarAdminPrincipal } from './adminPrincipal.js';
+import { esAdministradorPrincipal, verificarAdminPrincipal } from './adminPrincipal.js';
 import { verificarPinAdministradorGlobal } from './autorizacionTurnoFueraHorario.js';
 import { nombresMismaPersona, resolverTipoEmpleado, puedeAgregarEmpleadoTienda } from './empleadosVisibles.js';
 import { detectarConflictoAltaUsuario } from './usuariosDuplicados.js';
@@ -92,7 +92,7 @@ export function nombreCompletoRh(row) {
   return [row?.nombre, row?.apellidos].filter(Boolean).join(' ').trim() || 'Sin nombre';
 }
 
-/** Baja no recontratable: el reingreso exige PUN del administrador principal (AMR). */
+/** Baja no recontratable: el reingreso exige PUN del administrador principal. */
 export function requierePinAdminPrincipalParaAlta(emp) {
   if (!emp) return false;
   return emp.estado === 'baja' && emp.recontratable === false;
@@ -675,7 +675,7 @@ export async function listarAdminsParaRecontratacion(supabase) {
       id: u.id,
       nombre: u.nombre,
       activo: u.activo !== false,
-      esPrincipal: !hayCuentaOculta && nombreEsAdminPrincipal(u.nombre),
+      esPrincipal: false,
       sucursal_id: u.sucursal_id,
     }));
 
@@ -1719,7 +1719,7 @@ export async function recontratarEmpleadoRh(supabase, empleadoId, form = {}, { u
     }
     const principal = await verificarAdminPrincipal(supabase, pin);
     if (!principal.ok) return { ...principal, requierePinPrincipal: true };
-    form = { ...form, autorizadoPorAdminPrincipal: principal.user?.nombre || 'AMR' };
+    form = { ...form, autorizadoPorAdminPrincipal: principal.user?.nombre || 'Administrador principal' };
   }
   return aplicarRecontratacion(supabase, emp, form, user);
 }

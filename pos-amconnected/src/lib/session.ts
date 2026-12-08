@@ -57,9 +57,7 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
       return null;
     }
     const rol = String(data.rol || "");
-    const esAdminPrincipal =
-      data.es_admin_principal === true ||
-      /amr|andres|marrero/i.test(String(data.nombre || ""));
+    const esAdminPrincipal = data.es_admin_principal === true;
     if (
       rol !== session.rol ||
       Boolean(session.esAdminPrincipal) !== Boolean(esAdminPrincipal)
