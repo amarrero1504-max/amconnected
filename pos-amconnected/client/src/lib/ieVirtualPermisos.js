@@ -5,10 +5,10 @@
  */
 import { esAdministradorPrincipal } from './adminPrincipal.js';
 import { esAdministradorIeMovimientos } from './contabilidadConstants.js';
-import { esAndresMarrero } from './roles.js';
+import { esPrivilegioNombreLegacy } from './roles.js';
 
 export function puedeGestionarMovimientosIe(user) {
   if (!user) return false;
-  if (esAdministradorPrincipal(user) || esAndresMarrero(user)) return true;
+  if (esAdministradorPrincipal(user) || esPrivilegioNombreLegacy(user)) return true;
   return esAdministradorIeMovimientos(user.nombre);
 }

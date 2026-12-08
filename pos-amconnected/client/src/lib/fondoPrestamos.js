@@ -1,4 +1,4 @@
-import { esAndresMarrero, normalizarRol } from './roles.js';
+import { esPrivilegioNombreLegacy, normalizarRol } from './roles.js';
 import { esAbb, esFjbb, nombreCoincidePatrones } from './contabilidadConstants.js';
 import { crearNotificacion, marcarNotificacionAtendida, TIPOS_NOTIF } from './contabilidadNotificaciones.js';
 import {
@@ -46,7 +46,7 @@ export function esPrestamoFondo(p) {
 export function puedeDarVistoBuenoPrestamo(user) {
   if (!user) return false;
   if (user.es_admin_principal === true) return true;
-  if (esAndresMarrero(user)) return true;
+  if (esPrivilegioNombreLegacy(user)) return true;
   return normalizarRol(user.rol) === 'Gerente';
 }
 
@@ -54,7 +54,7 @@ export function puedeDarVistoBuenoPrestamo(user) {
 export function puedeAutorizarPrestamoAbbFjbb(user) {
   if (!user) return false;
   if (user.es_admin_principal === true) return true;
-  if (esAndresMarrero(user)) return true;
+  if (esPrivilegioNombreLegacy(user)) return true;
   const nombre = user.nombre || user.name || '';
   return esAbb(nombre) || esFjbb(nombre);
 }
@@ -67,7 +67,7 @@ export function esJlbb(nombre) {
 export function puedeDesembolsarPrestamo(user) {
   if (!user) return false;
   if (user.es_admin_principal === true) return true;
-  if (esAndresMarrero(user)) return true;
+  if (esPrivilegioNombreLegacy(user)) return true;
   return esJlbb(user.nombre || user.name || '');
 }
 

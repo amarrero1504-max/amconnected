@@ -3,8 +3,10 @@ import {
   assertPinShape,
   claimLoginAttempt,
   clearLoginFailures,
+  hashPin,
   loginSourceKey,
   noteLoginFailure,
+  pinsMatch,
 } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -59,8 +61,12 @@ export async function POST(request: Request) {
       noteLoginFailure(key);
       return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
+    const hashed = hashPin(pin);
     const hits = (data || []).filter(
-      (r) => r && r.activo !== false && String(r.pin ?? "").trim() === pin,
+      (r) =>
+        r &&
+        r.activo !== false &&
+        (String(r.pin ?? "").trim() === hashed || pinsMatch(String(r.pin ?? ""), pin)),
     );
     if (!hits.length) {
       noteLoginFailure(key);

@@ -14,7 +14,7 @@ export const CUENTAS_RT = [
 
 /** Nombres antiguos: siguen resolviendo liquidaciones históricas, no se muestran. */
 export const CUENTAS_RT_LEGACY = [
-  { id: 'andres', nombre: 'Andrés', patrones: ['andres', 'andrés', 'amr'] },
+  { id: 'amr', nombre: 'AMR', patrones: ['amr'] },
   { id: 'abb', nombre: 'ABB', patrones: ['abb', 'antonio'] },
   { id: 'jlbb', nombre: 'JLBB', patrones: ['jlbb', 'jose luis', 'josé luis'] },
 ];
