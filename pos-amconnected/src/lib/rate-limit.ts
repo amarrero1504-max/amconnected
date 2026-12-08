@@ -114,6 +114,10 @@ export function clearLoginFailures(key: string): void {
 function pinPepper(): string {
   const fromEnv = process.env.SESSION_PASSWORD?.trim() || "";
   if (fromEnv.length >= 16) return `pin:${fromEnv}`;
+  // Solo desarrollo local sin secrets; en publish SESSION_PASSWORD está bound.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_PASSWORD requerido para hashear PINs.");
+  }
   return "pin:pos-amconnected-dev-pepper";
 }
 
