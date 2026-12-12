@@ -13,6 +13,10 @@ export type PosAmcSession = {
   rol: string;
   sucursalId: string | null;
   esAdminPrincipal?: boolean;
+  /** Multiempresa (control plane). Null = usuario legado mono-empresa. */
+  empresaId?: string | null;
+  empresaSlug?: string | null;
+  empresaNombre?: string | null;
   /** socio / ct / ct_temp: no revalidar contra usuarios ni elevar privilegios. */
   kind?: PosAmcSessionKind;
   socioId?: string | null;
@@ -132,6 +136,9 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         rol: "Cliente",
         sucursalId: "MAIN",
         esAdminPrincipal: false,
+        empresaId: session.empresaId || null,
+        empresaSlug: session.empresaSlug || null,
+        empresaNombre: session.empresaNombre || null,
         ctRhId: null,
       };
       if (
@@ -167,6 +174,9 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
       rol: "Cajero",
       esAdminPrincipal: false,
       socioId: null,
+      empresaId: session.empresaId || null,
+      empresaSlug: session.empresaSlug || null,
+      empresaNombre: session.empresaNombre || null,
       ctRhId: session.ctRhId || null,
     };
     if (
@@ -184,18 +194,53 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
     const sb = getSupabaseServer();
     const { data, error } = await sb
       .from("usuarios")
-      .select("id, nombre, rol, sucursal_id, activo, es_admin_principal")
+      .select(
+        "id, nombre, rol, sucursal_id, activo, es_admin_principal, empresa_id",
+      )
       .eq("id", session.userId)
       .maybeSingle();
     if (error || !data || data.activo === false) {
+      // Si falta columna empresa_id, reintenta sin ella (legado).
+      const msg = String(error?.message || "").toLowerCase();
+      if (
+        error &&
+        (msg.includes("empresa_id") || msg.includes("schema cache"))
+      ) {
+        const retry = await sb
+          .from("usuarios")
+          .select("id, nombre, rol, sucursal_id, activo, es_admin_principal")
+          .eq("id", session.userId)
+          .maybeSingle();
+        if (retry.error || !retry.data || retry.data.activo === false) {
+          await clearSession();
+          return null;
+        }
+        const rol = String(retry.data.rol || "");
+        const esAdminPrincipal = retry.data.es_admin_principal === true;
+        return {
+          ...session,
+          kind: "usuario",
+          nombre: String(retry.data.nombre || session.nombre),
+          rol,
+          sucursalId: retry.data.sucursal_id
+            ? String(retry.data.sucursal_id)
+            : null,
+          esAdminPrincipal,
+          empresaId: null,
+          empresaSlug: null,
+          empresaNombre: null,
+        };
+      }
       await clearSession();
       return null;
     }
     const rol = String(data.rol || "");
     const esAdminPrincipal = data.es_admin_principal === true;
+    const empresaId = data.empresa_id ? String(data.empresa_id) : null;
     if (
       rol !== session.rol ||
-      Boolean(session.esAdminPrincipal) !== Boolean(esAdminPrincipal)
+      Boolean(session.esAdminPrincipal) !== Boolean(esAdminPrincipal) ||
+      (empresaId || null) !== (session.empresaId || null)
     ) {
       const fresh: PosAmcSession = {
         ...session,
@@ -204,13 +249,21 @@ export async function getVerifiedSession(): Promise<PosAmcSession | null> {
         rol,
         sucursalId: data.sucursal_id ? String(data.sucursal_id) : null,
         esAdminPrincipal,
+        empresaId,
+        empresaSlug: session.empresaSlug || null,
+        empresaNombre: session.empresaNombre || null,
         socioId: null,
         ctRhId: null,
       };
       await setSession(fresh);
       return fresh;
     }
-    return { ...session, kind: "usuario", esAdminPrincipal };
+    return {
+      ...session,
+      kind: "usuario",
+      esAdminPrincipal,
+      empresaId,
+    };
   } catch {
     return session;
   }
@@ -233,6 +286,9 @@ export async function setSession(
     sucursalId: session.sucursalId,
     esAdminPrincipal:
       kind === "usuario" ? Boolean(session.esAdminPrincipal) : false,
+    empresaId: session.empresaId || null,
+    empresaSlug: session.empresaSlug || null,
+    empresaNombre: session.empresaNombre || null,
     kind,
     socioId: kind === "socio" ? session.socioId || null : null,
     ctRhId:

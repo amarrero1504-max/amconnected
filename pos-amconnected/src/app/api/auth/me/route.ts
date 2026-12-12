@@ -16,6 +16,10 @@ export async function GET() {
       nombre: session.nombre,
       rol: session.rol,
       sucursalId: session.sucursalId,
+      empresaId: session.empresaId || null,
+      empresaSlug: session.empresaSlug || null,
+      empresaNombre: session.empresaNombre || null,
+      esAdminPrincipal: Boolean(session.esAdminPrincipal),
     },
   });
 }

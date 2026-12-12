@@ -14,6 +14,7 @@ El cliente vive en `client/`; el build lo copia a `public/app` y se sirve en `/a
 | Variable | Uso |
 |----------|-----|
 | `SESSION_PASSWORD` | ≥32 chars. **Obligatoria en producción.** Sella la cookie y pepera hashes de PIN. |
+| `SETUP_SECRET` | ≥16 chars. Autoriza `/admin` (empresas, planes, reset PIN). |
 | `SUPABASE_URL` | URL del proyecto |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Obligatoria en producción** (RLS deny-anon en tablas sensibles) |
 | `SUPABASE_ANON_KEY` | Pública; la usa el SPA y `/api/public-config` |
@@ -48,6 +49,7 @@ Aplicar en orden, si aún no están:
 2. `supabase/fix_rls_lockdown_money_cubre.sql` — coberturas CT, vales, préstamos, pagarés, fondo  
 3. `supabase/fix_rls_lockdown_rh_pin_cubre.sql` — `rh_empleados` (PII) y `pos_pin_cubre_turno`  
 4. `supabase/fix_rls_lockdown_cortes_nomina.sql` — cortes, gastos evidencia, nómina, asistencias  
+5. `supabase/fix_multiempresa_planes.sql` — `amc_empresas` / planes / suscripciones + `usuarios.empresa_id`  
 
 Otros fixes puntuales en `supabase/fix_*.sql` según falte tabla/columna.
 
@@ -65,8 +67,20 @@ npm test
 
 Corre un smoke de allowlist del proxy + algunos unit tests del client (Node).
 
+## Multiempresa (host, sin tocar el SPA 3B)
+
+El POS completo (módulos Aba3B) sigue en `/app/`. El host Next añade el control plane:
+
+1. Aplica `supabase/fix_multiempresa_planes.sql` en Supabase (SQL Editor).
+2. Define `SETUP_SECRET` (≥16) y entra a `/admin`.
+3. Crea empresa + plan → se genera admin con PIN (una sola vez) y portal `/e/{slug}`.
+4. `/e/{slug}` fija la empresa en cookie y redirige a `/app/` (SPA intacto).
+5. Login con usuarios ligados a `empresa_id` exige suscripción vigente (trial/activa).
+
+Usuarios legacy sin `empresa_id` siguen entrando (modo mono-empresa).
+
 ## Qué no está en este repo
 
 - Schema SQL completo (~100 tablas del POS 3B): hace falta el dump / migraciones de la base real.
-- Multi-empresa (`empresa_id`, planes): ver carpeta hermana `pos-multi-empresas/`.
+- Aislamiento total de inventario/ventas entre empresas en tablas operativas (siguiente fase: RLS por `empresa_id` o proyecto Supabase por cliente). El SPA Aba3B **no se modifica** en este paso.
 - Consola remota de cajas: la app raíz **Vigía** es una demo aparte.

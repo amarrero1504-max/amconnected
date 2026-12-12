@@ -10,6 +10,11 @@ import {
   noteLoginFailure,
 } from "@/lib/rate-limit";
 import { mensajeErrorSupabase } from "@/lib/supabase-errors";
+import { getEmpresaBySlug } from "@/lib/empresas";
+import {
+  assertUsuarioPuedeOperar,
+  getTenantCookieSlug,
+} from "@/lib/tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +25,15 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       pin?: string;
       sucursalId?: string;
+      empresaSlug?: string;
     };
     const pin = String(body.pin ?? "");
     const sucursalId = String(body.sucursalId ?? "MAIN");
+    const bodySlug = String(body.empresaSlug ?? "")
+      .trim()
+      .toLowerCase();
+    const cookieSlug = (await getTenantCookieSlug()) || "";
+    const empresaSlug = bodySlug || cookieSlug || "";
 
     try {
       assertPinShape(pin);
@@ -48,14 +59,83 @@ export async function POST(request: Request) {
       );
     }
 
+    let empresaFilterId: string | null = null;
+    let empresaMeta: { id: string; slug: string; nombre: string } | null =
+      null;
+    if (empresaSlug) {
+      const empresa = await getEmpresaBySlug(empresaSlug);
+      if (!empresa) {
+        noteLoginFailure(key);
+        return Response.json(
+          { ok: false, error: "Empresa no encontrada o inactiva." },
+          { status: 401 },
+        );
+      }
+      try {
+        await assertUsuarioPuedeOperar(empresa.id);
+      } catch (error) {
+        noteLoginFailure(key);
+        return Response.json(
+          {
+            ok: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : "Suscripción no vigente.",
+          },
+          { status: 403 },
+        );
+      }
+      empresaFilterId = empresa.id;
+      empresaMeta = empresa;
+    }
+
     const sb = getSupabaseServer();
-    const { user, error } = await resolvePinServer(sb, pin, sucursalId);
+    const { user, error } = await resolvePinServer(sb, pin, sucursalId, {
+      empresaId: empresaFilterId,
+    });
     if (error || !user) {
       noteLoginFailure(key);
       return Response.json(
         { ok: false, error: error || "PIN incorrecto." },
         { status: 401 },
       );
+    }
+
+    const userEmpresaId = user.empresa_id
+      ? String(user.empresa_id)
+      : empresaFilterId;
+    if (userEmpresaId) {
+      try {
+        await assertUsuarioPuedeOperar(userEmpresaId);
+      } catch (subErr) {
+        noteLoginFailure(key);
+        return Response.json(
+          {
+            ok: false,
+            error:
+              subErr instanceof Error
+                ? subErr.message
+                : "Suscripción no vigente.",
+          },
+          { status: 403 },
+        );
+      }
+      if (!empresaMeta && userEmpresaId) {
+        const sbEmp = getSupabaseServer();
+        const { data: emp } = await sbEmp
+          .from("amc_empresas")
+          .select("id, slug, nombre")
+          .eq("id", userEmpresaId)
+          .maybeSingle();
+        if (emp) {
+          empresaMeta = {
+            id: String(emp.id),
+            slug: String(emp.slug),
+            nombre: String(emp.nombre),
+          };
+        }
+      }
     }
 
     clearLoginFailures(key);
@@ -66,6 +146,9 @@ export async function POST(request: Request) {
       rol: String(user.rol || ""),
       sucursalId: user.sucursal_id ? String(user.sucursal_id) : null,
       esAdminPrincipal: Boolean(esAdminPrincipal),
+      empresaId: empresaMeta?.id || userEmpresaId || null,
+      empresaSlug: empresaMeta?.slug || null,
+      empresaNombre: empresaMeta?.nombre || null,
     });
     return Response.json(
       {
@@ -73,6 +156,9 @@ export async function POST(request: Request) {
         user: {
           ...minimalUser(user as Record<string, unknown>),
           es_admin_principal: Boolean(esAdminPrincipal),
+          empresa_id: empresaMeta?.id || userEmpresaId || null,
+          empresa_slug: empresaMeta?.slug || null,
+          empresa_nombre: empresaMeta?.nombre || null,
         },
       },
       { headers: { "cache-control": "no-store" } },

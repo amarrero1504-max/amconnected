@@ -38,7 +38,21 @@ type UserRow = Record<string, unknown> & {
   sucursal_id?: string | null;
   activo?: boolean | null;
   es_admin_principal?: boolean | null;
+  empresa_id?: string | null;
 };
+
+export type ResolvePinOptions = {
+  /** Si se indica, solo usuarios de esa empresa (o sin empresa_id legado). */
+  empresaId?: string | null;
+};
+
+function matchesEmpresa(u: UserRow, empresaId: string | null | undefined) {
+  const want = String(empresaId || "").trim();
+  if (!want) return true;
+  const got = u.empresa_id ? String(u.empresa_id) : "";
+  // Exact match; no mezclar con usuarios de otra empresa.
+  return got === want;
+}
 
 function activo(u: UserRow) {
   return u.activo !== false;
@@ -83,6 +97,7 @@ export async function resolvePinServer(
   sb: SupabaseClient,
   pin: string,
   sucursalActiva: string,
+  options: ResolvePinOptions = {},
 ): Promise<{ user: Omit<UserRow, "pin"> | null; error: string | null }> {
   const p = String(pin || "").trim();
   if (!p) return { user: null, error: "Escribe tu PIN." };
@@ -93,6 +108,7 @@ export async function resolvePinServer(
     };
   }
   const suc = String(sucursalActiva || "").trim() || "MAIN";
+  const empresaId = options.empresaId ? String(options.empresaId) : null;
   const hashCandidates = hashPinCandidates(p);
 
   // 1) Lookup por hash (pepper actual + legacy). Incluye administrador principal.
@@ -105,7 +121,9 @@ export async function resolvePinServer(
     const accessErr = dbAccessError(error);
     if (accessErr) return { user: null, error: accessErr };
     if (!error) {
-      const list = ((data || []) as UserRow[]).filter((u) => u && activo(u));
+      const list = ((data || []) as UserRow[]).filter(
+        (u) => u && activo(u) && matchesEmpresa(u, empresaId),
+      );
       const principales = list.filter((u) => u.es_admin_principal === true);
       if (principales.length) {
         const chosen =
@@ -179,9 +197,10 @@ export async function resolvePinServer(
     }
   }
 
-  const matches = candidates.filter((u) => pinsMatch(u.pin, p));
+  const scoped = candidates.filter((u) => matchesEmpresa(u, empresaId));
+  const matches = scoped.filter((u) => pinsMatch(u.pin, p));
   if (!matches.length) {
-    const baja = candidates.some(
+    const baja = scoped.some(
       (u) => !activo(u) && pinsMatch(u.pin, p),
     );
     if (baja) {
