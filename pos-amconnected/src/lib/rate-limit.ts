@@ -201,6 +201,7 @@ export function minimalUser(user: Record<string, unknown>) {
     activo: user.activo,
     es_admin_principal: user.es_admin_principal === true,
     tipo_empleado: user.tipo_empleado,
+    empresa_id: user.empresa_id ?? null,
   };
 }
 

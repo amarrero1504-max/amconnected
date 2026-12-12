@@ -52,6 +52,30 @@ alter table public.usuarios
 
 create index if not exists idx_usuarios_empresa_id on public.usuarios (empresa_id);
 
+-- Compatibilidad: empresa default para el POS 3B ya en producción.
+-- PINs actuales siguen funcionando con suscripción activa larga.
+insert into public.amc_empresas (slug, nombre, activa)
+values ('amconnected', 'AMCONNECTED', true)
+on conflict (slug) do nothing;
+
+insert into public.amc_suscripciones (
+  empresa_id, plan_id, estado, inicia_en, vence_en
+)
+select e.id, p.id, 'activa', now(), (now() + interval '10 years')
+from public.amc_empresas e
+cross join public.amc_planes p
+where e.slug = 'amconnected'
+  and p.codigo = 'cadena'
+  and not exists (
+    select 1 from public.amc_suscripciones s where s.empresa_id = e.id
+  );
+
+update public.usuarios u
+set empresa_id = e.id
+from public.amc_empresas e
+where e.slug = 'amconnected'
+  and u.empresa_id is null;
+
 -- Deny-anon: solo el host (service_role) administra el control plane.
 alter table public.amc_empresas enable row level security;
 alter table public.amc_planes enable row level security;
